@@ -6,6 +6,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -48,6 +51,22 @@ public class PrayerActivity extends BaseActivity {
             new ActivityResultContracts.RequestPermission(), granted -> {
                 if (granted) locateAuto();
                 else Ui.toast(this, getString(R.string.loc_failed));
+            });
+
+    private static final int[] P_ICONS = {R.drawable.ic_fajr, R.drawable.ic_sunrise, R.drawable.ic_dhuhr, R.drawable.ic_asr, R.drawable.ic_maghrib, R.drawable.ic_isha};
+    private static final int[] P_TILES = {R.color.indigo, R.color.warn, R.color.accent, R.color.ok, R.color.bad, R.color.violet};
+
+    private final ActivityResultLauncher<String[]> adhanPick = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri == null) return;
+                try {
+                    getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception ignored) {
+                }
+                PrayerTimes.Cfg k = PrayerTimes.cfg(this);
+                k.adhanSound = uri.toString();
+                PrayerTimes.save(this, k);
+                build();
             });
 
     @Override
@@ -154,7 +173,7 @@ public class PrayerActivity extends BaseActivity {
             final String todayKey = PrayerTimes.today(g);
             LinearLayout times = Ui.group(this);
             for (int i = 0; i < 6; i++) {
-                LinearLayout row = Ui.row(this, 0, 0, names[i], PrayerTimes.hm(this, today.hm[i]), false, null);
+                LinearLayout row = Ui.row(this, P_ICONS[i], P_TILES[i], names[i], PrayerTimes.hm(this, today.hm[i]), false, null);
                 if (next != null && next.idx == i) {
                     TextView t = row.findViewById(R.id.row_title);
                     TextView v = row.findViewById(R.id.row_value);
@@ -170,7 +189,7 @@ public class PrayerActivity extends BaseActivity {
                     cl.setMarginStart(Ui.dp(this, 14));
                     row.addView(ck, cl);
                 }
-                Ui.addRow(times, row, false);
+                Ui.addRow(times, row, true);
             }
             col.addView(times);
             col.addView(Ui.footnote(this, getString(R.string.prayer_check_hint)));
@@ -200,9 +219,9 @@ public class PrayerActivity extends BaseActivity {
         LinearLayout gt = Ui.group(this);
         Ui.addRow(gt, Ui.row(this, R.drawable.ic_quran, R.color.ok, getString(R.string.quran), null, true,
                 v -> startActivity(new Intent(this, QuranActivity.class))), true);
-        Ui.addRow(gt, Ui.row(this, R.drawable.ic_compass, R.color.ok, getString(R.string.qibla), null, true,
+        Ui.addRow(gt, Ui.row(this, R.drawable.ic_kaaba, R.color.ok, getString(R.string.qibla), null, true,
                 v -> startActivity(new Intent(this, QiblaActivity.class))), true);
-        Ui.addRow(gt, Ui.row(this, R.drawable.ic_beads, R.color.indigo, getString(R.string.tasbih), null, true,
+        Ui.addRow(gt, Ui.row(this, R.drawable.ic_rosary, R.color.indigo, getString(R.string.tasbih), null, true,
                 v -> startActivity(new Intent(this, TasbihActivity.class))), true);
         col.addView(gt);
 
@@ -238,6 +257,19 @@ public class PrayerActivity extends BaseActivity {
             if (g.notify) {
                 Ui.addRow(gm, Ui.row(this, R.drawable.ic_alarm, R.color.accent, getString(R.string.prayer_pre),
                         g.pre == 0 ? getString(R.string.none) : getString(R.string.prayer_min, g.pre), true, v -> pickPre()), true);
+                Ui.addRow(gm, Ui.switchRow(this, R.drawable.ic_adhan, R.color.ok, getString(R.string.adhan_screen),
+                        getString(R.string.adhan_screen_sub), g.adhan, (v, on) -> {
+                            PrayerTimes.Cfg k = PrayerTimes.cfg(this);
+                            k.adhan = on;
+                            PrayerTimes.save(this, k);
+                            build();
+                        }), true);
+                if (g.adhan) {
+                    Ui.addRow(gm, Ui.row(this, R.drawable.ic_minaret, R.color.indigo, getString(R.string.adhan_sound),
+                            adhanName(g.adhanSound), true, v -> pickAdhan()), true);
+                    Ui.addRow(gm, Ui.row(this, R.drawable.ic_play_fill, R.color.accent, getString(R.string.adhan_test),
+                            null, false, v -> testAdhan()), true);
+                }
             }
             col.addView(gm);
 
@@ -387,6 +419,65 @@ public class PrayerActivity extends BaseActivity {
             ll.topMargin = Ui.dp(this, 4);
             cell.addView(lbl, ll);
             logBars.addView(cell, new LinearLayout.LayoutParams(0, -1, 1f));
+        }
+    }
+
+    private String adhanName(String s) {
+        if (s == null || s.isEmpty()) return getString(R.string.adhan_sound_default);
+        int mi = AdhanSounds.indexOf(s);
+        if (mi >= 0) return getResources().getStringArray(R.array.adhan_muezzins)[mi];
+        try {
+            Uri u = Uri.parse(s);
+            Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
+            if (c != null) {
+                try {
+                    if (c.moveToFirst()) {
+                        String n = c.getString(0);
+                        if (n != null && !n.isEmpty()) return n;
+                    }
+                } finally {
+                    c.close();
+                }
+            }
+            String last = u.getLastPathSegment();
+            if (last != null) return last;
+        } catch (Exception ignored) {
+        }
+        return getString(R.string.adhan_sound_custom);
+    }
+
+    private void pickAdhan() {
+        PrayerTimes.Cfg g = PrayerTimes.cfg(this);
+        final String[] mz = getResources().getStringArray(R.array.adhan_muezzins);
+        final int n = mz.length;
+        String[] labels = new String[n + 2];
+        System.arraycopy(mz, 0, labels, 0, n);
+        labels[n] = getString(R.string.adhan_pick_file);
+        labels[n + 1] = getString(R.string.adhan_sound_default);
+        int cur = AdhanSounds.indexOf(g.adhanSound);
+        if (cur < 0) cur = g.adhanSound == null || g.adhanSound.isEmpty() ? n + 1 : n;
+        Dlg.choose(this, R.string.adhan_sound, labels, cur, i -> {
+            if (i == n) {
+                try {
+                    adhanPick.launch(new String[]{"audio/*"});
+                } catch (Exception e) {
+                    Ui.toast(this, getString(R.string.adhan_pick_fail));
+                }
+                return;
+            }
+            PrayerTimes.Cfg k = PrayerTimes.cfg(this);
+            k.adhanSound = i < n ? "raw:" + AdhanSounds.RAW[i] : "";
+            PrayerTimes.save(this, k);
+            build();
+        });
+    }
+
+    private void testAdhan() {
+        String[] names = getResources().getStringArray(R.array.prayer_names);
+        try {
+            Ring.start(this, Ring.KIND_ADHAN, PrayerTimes.DHUHR, names[PrayerTimes.DHUHR], 0, "");
+        } catch (Throwable e) {
+            Ui.toast(this, getString(R.string.adhan_test_fail));
         }
     }
 

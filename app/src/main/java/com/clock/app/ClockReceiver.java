@@ -84,7 +84,18 @@ public class ClockReceiver extends BroadcastReceiver {
             if (b.configured && b.enabled) Notif.bedtime(c);
             Bedtime.reschedule(c);
         } else if (Sched.KIND_PRAYER.equals(kind)) {
-            Notif.prayer(c, id);
+            PrayerTimes.Cfg pc = PrayerTimes.cfg(c);
+            boolean adhan = pc.adhan && id >= 0 && id < 10 && id != PrayerTimes.SUNRISE;
+            if (adhan) {
+                String[] names = c.getResources().getStringArray(R.array.prayer_names);
+                try {
+                    Ring.start(c, Ring.KIND_ADHAN, id, id < names.length ? names[id] : "", 0, "");
+                } catch (Throwable e) {
+                    Notif.prayer(c, id);
+                }
+            } else {
+                Notif.prayer(c, id);
+            }
             PrayerTimes.scheduleNext(c);
         }
     }

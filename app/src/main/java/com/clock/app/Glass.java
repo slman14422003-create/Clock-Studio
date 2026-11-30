@@ -91,7 +91,8 @@ final class Glass {
         BlurTarget t = ((BaseActivity) a).glassTarget();
         if (t == null) return;
         try {
-            bv.setupWith(t).setBlurRadius(blurRadius(c));
+            float sf = Build.VERSION.SDK_INT >= 31 ? 4f : Build.VERSION.SDK_INT >= 29 ? 6f : 8f;
+            bv.setupWith(t, sf, false).setBlurRadius(blurRadius(c));
         } catch (Throwable ignored) {
         }
     }

@@ -9,7 +9,7 @@ final class Ring {
     private Ring() {
     }
 
-    static final String KIND_ALARM = "alarm", KIND_TIMER = "timer";
+    static final String KIND_ALARM = "alarm", KIND_TIMER = "timer", KIND_ADHAN = "adhan";
 
     static void start(Context c, String kind, int id, String label, long chain, String chainLabel) {
         Intent i = new Intent(c, RingService.class).setAction(RingService.A_START)

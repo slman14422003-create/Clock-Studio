@@ -57,6 +57,8 @@ final class PrayerTimes {
         int pre;
         /** Bit per prayer in PRAYERS order (Fajr, Dhuhr, Asr, Maghrib, Isha) that gets a notification. */
         int mask = 31;
+        boolean adhan;
+        String adhanSound = "";
     }
 
     static final class Day {
@@ -89,6 +91,8 @@ final class PrayerTimes {
             g.locTs = o.optLong("ts", 0);
             g.pre = o.optInt("pre", 0);
             g.mask = o.optInt("mk", 31);
+            g.adhan = o.optBoolean("ad", false);
+            g.adhanSound = o.optString("as", "");
         } catch (Exception ignored) {
         }
         return g;
@@ -99,7 +103,7 @@ final class PrayerTimes {
             JSONObject o = new JSONObject();
             o.put("cf", g.configured).put("au", g.auto).put("la", g.lat).put("lo", g.lon).put("pl", g.place)
                     .put("tz", g.zone).put("m", g.method).put("h", g.hanafi).put("n", g.notify).put("ts", g.locTs)
-                    .put("pre", g.pre).put("mk", g.mask);
+                    .put("pre", g.pre).put("mk", g.mask).put("ad", g.adhan).put("as", g.adhanSound == null ? "" : g.adhanSound);
             Store.putRaw(c, CFG, o.toString());
         } catch (Exception ignored) {
         }

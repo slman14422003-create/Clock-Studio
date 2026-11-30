@@ -39,6 +39,10 @@ public class TasbihActivity extends BaseActivity {
     private LinearLayout optRow;
     private String day = "";
     private Rosary rosary;
+    private TallyView tally;
+    private LinearLayout card, modeRow;
+    private TextView hintTv;
+    private boolean electronic = true;
     private HorizontalScrollView phraseScroll;
     private TextView phraseTv, totalText;
     private LinearLayout phraseRow, targetRow;
@@ -53,6 +57,7 @@ public class TasbihActivity extends BaseActivity {
         hapticOn = !"0".equals(Store.raw(this, "tb_haptic"));
         volKeys = "1".equals(Store.raw(this, "tb_vol"));
         keepOn = "1".equals(Store.raw(this, "tb_keep"));
+        electronic = !"0".equals(Store.raw(this, "tb_mode"));
         applyKeepOn();
 
         LinearLayout root = new LinearLayout(this);
@@ -61,12 +66,7 @@ public class TasbihActivity extends BaseActivity {
         hd.addView(Ui.iconButton(this, R.drawable.ic_back, R.string.back, false, v -> finish()), 0,
                 new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
         ((LinearLayout.LayoutParams) hd.getChildAt(0).getLayoutParams()).setMarginEnd(Ui.dp(this, 10));
-        hd.addButton(R.drawable.ic_refresh, R.string.tasbih_reset, false, v -> {
-            count = 0;
-            rounds = 0;
-            save();
-            sync(false, false);
-        });
+        hd.addButton(R.drawable.ic_refresh, R.string.tasbih_reset, false, v -> resetAll());
         root.addView(hd);
 
         ScrollView sv = new ScrollView(this);
@@ -78,6 +78,11 @@ public class TasbihActivity extends BaseActivity {
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
 
+        modeRow = new LinearLayout(this);
+        modeRow.setGravity(Gravity.CENTER);
+        modeRow.setPadding(0, 0, 0, Ui.dp(this, 10));
+        col.addView(modeRow, new LinearLayout.LayoutParams(-1, -2));
+
         HorizontalScrollView hs = new HorizontalScrollView(this);
         phraseScroll = hs;
         hs.setHorizontalScrollBarEnabled(false);
@@ -86,7 +91,7 @@ public class TasbihActivity extends BaseActivity {
         hs.addView(phraseRow);
         col.addView(hs, new LinearLayout.LayoutParams(-1, -2));
 
-        LinearLayout card = new LinearLayout(this);
+        card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setBackground(Glass.card(this, 28));
@@ -96,16 +101,40 @@ public class TasbihActivity extends BaseActivity {
         phraseTv.setGravity(Gravity.CENTER);
         phraseTv.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         card.addView(phraseTv, new LinearLayout.LayoutParams(-1, -2));
+        tally = new TallyView(this);
+        tally.setTexts(getString(R.string.tasbih_device_title), getString(R.string.tasbih_count_label), getString(R.string.tasbih_reset_label));
+        tally.setListener(new TallyView.Listener() {
+            @Override
+            public void onCount() {
+                tap();
+            }
+
+            @Override
+            public void onReset() {
+                tally.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                resetAll();
+            }
+
+            @Override
+            public void onResetHint() {
+                Ui.toast(TasbihActivity.this, getString(R.string.tasbih_reset_hold));
+            }
+        });
+        LinearLayout.LayoutParams tl0 = new LinearLayout.LayoutParams(-1, -2);
+        tl0.topMargin = Ui.dp(this, 8);
+        card.addView(tally, tl0);
         rosary = new Rosary(this);
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
         rl.topMargin = Ui.dp(this, 8);
         card.addView(rosary, rl);
-        TextView hint = Ui.text(this, getString(R.string.tasbih_hint), 13, R.color.text_hint);
-        hint.setGravity(Gravity.CENTER);
-        hint.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
-        hint.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 4));
-        card.addView(hint, new LinearLayout.LayoutParams(-1, -2));
-        card.setOnClickListener(v -> tap());
+        hintTv = Ui.text(this, getString(R.string.tasbih_hint), 13, R.color.text_hint);
+        hintTv.setGravity(Gravity.CENTER);
+        hintTv.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+        hintTv.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 4));
+        card.addView(hintTv, new LinearLayout.LayoutParams(-1, -2));
+        card.setOnClickListener(v -> {
+            if (!electronic) tap();
+        });
         Ui.press(this, card);
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, -2);
         cardLp.setMargins(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 14));
@@ -135,8 +164,39 @@ public class TasbihActivity extends BaseActivity {
         col.addView(optScroll, ol);
         buildOptions();
 
+        applyMode();
         sync(false, false);
         Anim.riseIn(card, 24, 0);
+    }
+
+    private void resetAll() {
+        count = 0;
+        rounds = 0;
+        save();
+        sync(false, false);
+    }
+
+    private void applyMode() {
+        tally.setVisibility(electronic ? View.VISIBLE : View.GONE);
+        rosary.setVisibility(electronic ? View.GONE : View.VISIBLE);
+        hintTv.setText(electronic ? R.string.tasbih_hint_dev : R.string.tasbih_hint);
+        card.setClickable(!electronic);
+        buildModeChips();
+    }
+
+    private void buildModeChips() {
+        modeRow.removeAllViews();
+        modeRow.addView(optChip(R.string.tasbih_mode_digital, electronic, v -> setMode(true)));
+        modeRow.addView(optChip(R.string.tasbih_mode_beads, !electronic, v -> setMode(false)));
+    }
+
+    private void setMode(boolean e) {
+        if (e == electronic) return;
+        electronic = e;
+        Store.putRaw(this, "tb_mode", e ? "1" : "0");
+        applyMode();
+        sync(false, false);
+        Anim.popIn(electronic ? tally : rosary);
     }
 
     private String today() {
@@ -262,6 +322,9 @@ public class TasbihActivity extends BaseActivity {
         boolean full = count > 0 && inRound == 0;
         String sub = target > 0 ? "\u200E" + (full ? eff : inRound) + " / " + target + "\u200E" : getString(R.string.tasbih_free);
         rosary.update(count, sub, full ? 1f : inRound / (float) eff, animate, done);
+        tally.setValue(count, target > 0 ? (full ? 1f : inRound / (float) eff) : 0f, animate);
+        tally.setLcdInfo(target > 0 ? getString(R.string.tasbih_lcd_goal, target) : getString(R.string.tasbih_free),
+                rounds > 0 ? getString(R.string.tasbih_lcd_round, rounds) : "");
         totalText.setText(getString(R.string.tasbih_total, total)
                 + (target > 0 ? "  \u00B7  " + getString(R.string.tasbih_rounds, rounds) : ""));
         if (shownPhrase != phrase) {

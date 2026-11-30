@@ -61,7 +61,7 @@ public class RingActivity extends BaseActivity {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            if (clock != null && Ring.KIND_ALARM.equals(kind)) {
+            if (clock != null && !Ring.KIND_TIMER.equals(kind)) {
                 Calendar k = Calendar.getInstance();
                 clock.setText(Fmt.hm(RingActivity.this, k.get(Calendar.HOUR_OF_DAY), k.get(Calendar.MINUTE)));
                 if (ampm != null) ampm.setText(Fmt.ampm(RingActivity.this, k.get(Calendar.HOUR_OF_DAY)));
@@ -108,7 +108,7 @@ public class RingActivity extends BaseActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                // the ring must be answered with Stop or Snooze, never dismissed by accident
+                if (Ring.KIND_ADHAN.equals(kind)) sendService(RingService.A_STOP);
             }
         });
     }
@@ -133,7 +133,7 @@ public class RingActivity extends BaseActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
-        if (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_MUTE) return true;
+        if (!Ring.KIND_ADHAN.equals(kind) && (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_MUTE)) return true;
         return super.dispatchKeyEvent(e);
     }
 
@@ -153,6 +153,7 @@ public class RingActivity extends BaseActivity {
     }
 
     private int tint() {
+        if (Ring.KIND_ADHAN.equals(kind)) return 0xFF1FB58F;
         if (!Ring.KIND_ALARM.equals(kind)) return 0xFFFF9500;
         return Alarm.COLORS[alarm != null ? alarm.color : 0];
     }
@@ -166,10 +167,18 @@ public class RingActivity extends BaseActivity {
     }
 
     private void build() {
-        final boolean isAlarm = Ring.KIND_ALARM.equals(kind);
+        final boolean adhan = Ring.KIND_ADHAN.equals(kind);
+        final boolean isAlarm = Ring.KIND_ALARM.equals(kind) || adhan;
         final int tint = tint();
         FrameLayout root = new FrameLayout(this);
         root.addView(new RingFx.Backdrop(this, tint), new FrameLayout.LayoutParams(-1, -1));
+        if (adhan) {
+            ImageView sky = new ImageView(this);
+            sky.setImageResource(R.drawable.ill_mosque_skyline);
+            sky.setAdjustViewBounds(true);
+            sky.setScaleType(ImageView.ScaleType.FIT_XY);
+            root.addView(sky, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        }
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -181,13 +190,13 @@ public class RingActivity extends BaseActivity {
         chip.setBackground(glass(100));
         chip.setPaddingRelative(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 16), Ui.dp(this, 7));
         ImageView ci = new ImageView(this);
-        ci.setImageResource(isAlarm ? R.drawable.ic_alarm : R.drawable.ic_timer);
+        ci.setImageResource(adhan ? R.drawable.ic_mosque : isAlarm ? R.drawable.ic_alarm : R.drawable.ic_timer);
         ci.setImageTintList(ColorStateList.valueOf(androidx.core.graphics.ColorUtils.blendARGB(tint, Color.WHITE, 0.35f)));
         LinearLayout.LayoutParams cil = new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20));
         cil.setMarginEnd(Ui.dp(this, 8));
         chip.addView(ci, cil);
         TextView kindText = new TextView(this);
-        kindText.setText(isAlarm ? R.string.alarm : R.string.timer);
+        kindText.setText(adhan ? R.string.adhan_title : isAlarm ? R.string.alarm : R.string.timer);
         kindText.setTextColor(androidx.core.graphics.ColorUtils.blendARGB(tint, Color.WHITE, 0.35f));
         kindText.setTextSize(16);
         kindText.setTypeface(Ui.medium());
@@ -239,7 +248,7 @@ public class RingActivity extends BaseActivity {
         sub.setTextSize(26);
         sub.setTypeface(Ui.medium());
         sub.setGravity(Gravity.CENTER);
-        sub.setText(label);
+        sub.setText(adhan ? getString(R.string.adhan_now, label) : label);
         sub.setSingleLine(true);
         sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         sub.setVisibility(label.isEmpty() ? View.GONE : View.VISIBLE);
@@ -247,7 +256,7 @@ public class RingActivity extends BaseActivity {
         sl.topMargin = Ui.dp(this, 8);
         col.addView(sub, sl);
 
-        RingFx.Bell bell = new RingFx.Bell(this, tint, isAlarm ? R.drawable.ic_alarm : R.drawable.ic_timer, isAlarm);
+        RingFx.Bell bell = new RingFx.Bell(this, tint, adhan ? R.drawable.ic_mosque : isAlarm ? R.drawable.ic_alarm : R.drawable.ic_timer, isAlarm && !adhan);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1f);
         bl.topMargin = Ui.dp(this, 8);
         bl.bottomMargin = Ui.dp(this, 8);
@@ -285,7 +294,8 @@ public class RingActivity extends BaseActivity {
 
     private void showButtons(boolean isAlarm) {
         actions.removeAllViews();
-        boolean canSnooze = !isAlarm || alarm == null || alarm.snooze;
+        final boolean adhan = Ring.KIND_ADHAN.equals(kind);
+        boolean canSnooze = !adhan && (!isAlarm || alarm == null || alarm.snooze);
         if (canSnooze) {
             int m = alarm != null && alarm.snoozeMin > 0 ? alarm.snoozeMin : Store.snoozeMin(this);
             TextView s = glassButton(isAlarm ? getString(R.string.ring_snooze_fmt, m) : getString(R.string.plus_one), 18, 100);
@@ -294,7 +304,7 @@ public class RingActivity extends BaseActivity {
             sl.bottomMargin = Ui.dp(this, 14);
             actions.addView(s, sl);
         }
-        slide = new RingFx.Slide(this, tint(), getString(R.string.ring_slide));
+        slide = new RingFx.Slide(this, tint(), getString(adhan ? R.string.adhan_slide : R.string.ring_slide));
         slide.done = () -> {
             if (alarm != null && alarm.challenge) showChallenge();
             else sendService(RingService.A_STOP);

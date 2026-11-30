@@ -4,7 +4,6 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
@@ -16,9 +15,13 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.location.Location;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.Surface;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -27,25 +30,32 @@ import androidx.core.graphics.ColorUtils;
 
 import java.util.Locale;
 
-/** Live qibla compass: true bearing and distance on the WGS-84 ellipsoid from the saved prayer location. */
 public class QiblaActivity extends BaseActivity implements SensorEventListener {
-    /** Centre of the Kaaba. */
     private static final double KAABA_LAT = 21.422487, KAABA_LON = 39.826206;
+    private static final String KEY_OFF = "qibla_off";
 
     private SensorManager sm;
     private Sensor rot, acc, mag;
     private CompassView compass;
     private TextView guide, hint;
-    private LinearLayout rowNow;
+    private LinearLayout rowNow, rowDir, rowDist, rowAcc, rowOff;
     private double qibla = -1;
-    private float declination;
+    private float declination, expectedField;
+    private float offset;
+    private float hx, hy;
+    private boolean hasHeading, upright;
     private float heading = Float.NaN;
     private boolean aligned;
+    private long alignedSince, lastText;
     private final float[] grav = new float[3], geo = new float[3];
     private boolean hasAcc;
-    private final float[] rm = new float[9], rm2 = new float[9], ori = new float[3];
-    private int accuracy = SensorManager.SENSOR_STATUS_ACCURACY_HIGH;
-    private long lastText;
+    private final float[] rm = new float[9], rm2 = new float[9];
+    private int magAcc = SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM;
+    private float headingAcc = -1f;
+    private float fieldNow;
+    private boolean fieldSeen;
+    private String[] winds;
+    private boolean destroyed;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -85,10 +95,15 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
             col.addView(go);
             return;
         }
+        try {
+            offset = Float.parseFloat(Store.raw(this, KEY_OFF));
+        } catch (Exception e) {
+            offset = 0f;
+        }
+        winds = getResources().getStringArray(R.array.compass_names);
         double[] geod = geodesic(g.lat, g.lon);
         qibla = geod[1];
-        double distKm = geod[0] / 1000.0;
-        declination = new GeomagneticField((float) g.lat, (float) g.lon, 0f, System.currentTimeMillis()).getDeclination();
+        updateField(g.lat, g.lon);
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -111,30 +126,104 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
         col.addView(card, cardLp);
         Anim.riseIn(card, 24, 0);
 
-        String[] winds = getResources().getStringArray(R.array.compass_names);
-        String wind = winds[(int) Math.round(qibla / 45.0) % 8];
         LinearLayout rows = Ui.group(this);
-        Ui.addRow(rows, Ui.row(this, R.drawable.ic_compass, R.color.ok, getString(R.string.qibla_dir),
-                getString(R.string.qibla_deg, Math.round(qibla)) + " · " + wind, false, null), true);
-        Ui.addRow(rows, Ui.row(this, R.drawable.ic_globe, R.color.info, getString(R.string.qibla_distance),
-                getString(R.string.qibla_km, String.format(Locale.US, "%,d", Math.round(distKm))), false, null), true);
-        Ui.addRow(rows, Ui.row(this, R.drawable.ic_prayer, R.color.violet, getString(R.string.location),
+        rowDir = Ui.row(this, R.drawable.ic_kaaba, R.color.ok, getString(R.string.qibla_dir), "--", false, null);
+        Ui.addRow(rows, rowDir, true);
+        rowDist = Ui.row(this, R.drawable.ic_globe, R.color.info, getString(R.string.qibla_distance), "--", false, null);
+        Ui.addRow(rows, rowDist, true);
+        Ui.addRow(rows, Ui.row(this, R.drawable.ic_mosque, R.color.violet, getString(R.string.location),
                 g.place, true, v -> startActivity(new Intent(this, PrayerActivity.class))), true);
         rowNow = Ui.row(this, R.drawable.ic_standby, R.color.warn, getString(R.string.qibla_now), "--", false, null);
         Ui.addRow(rows, rowNow, true);
+        rowAcc = Ui.row(this, R.drawable.ic_compass, R.color.accent, getString(R.string.qibla_accuracy), "--", false, null);
+        Ui.addRow(rows, rowAcc, true);
         col.addView(rows);
+        showLocation(g.lat, g.lon);
+
+        LinearLayout adj = Ui.group(this);
+        rowOff = Ui.row(this, R.drawable.ic_sliders, R.color.indigo, getString(R.string.qibla_offset), offsetText(), false, null);
+        Ui.addRow(adj, rowOff, true);
+        col.addView(Ui.sectionTitle(this, getString(R.string.qibla_offset)));
+        col.addView(adj);
+        LinearLayout chips = new LinearLayout(this);
+        chips.setGravity(Gravity.CENTER);
+        chips.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 8), 0);
+        chips.addView(Ui.chipView(this, "−1°", v -> nudge(-1f)));
+        chips.addView(Ui.chipView(this, "+1°", v -> nudge(1f)));
+        chips.addView(Ui.chipView(this, getString(R.string.qibla_reset), v -> {
+            offset = 0f;
+            Store.putRaw(this, KEY_OFF, "0");
+            Ui.setValue(rowOff, offsetText());
+        }));
+        col.addView(chips);
         col.addView(Ui.footnote(this, getString(R.string.qibla_true_north)));
 
         if (rot == null && (acc == null || mag == null)) guide.setText(R.string.qibla_no_sensor);
         Anim.riseIn(rows, 20, 90);
+
+        if (g.auto && PrayerLoc.has(this)) {
+            PrayerLoc.locate(this, new PrayerLoc.Cb() {
+                @Override
+                public void on(double lat, double lon) {
+                    if (destroyed || isFinishing()) return;
+                    PrayerTimes.Cfg k = PrayerTimes.cfg(QiblaActivity.this);
+                    float[] r = new float[1];
+                    Location.distanceBetween(k.lat, k.lon, lat, lon, r);
+                    if (r[0] < 300f) return;
+                    double[] ng = geodesic(lat, lon);
+                    qibla = ng[1];
+                    compass.setQibla(qibla);
+                    updateField(lat, lon);
+                    showLocation(lat, lon);
+                }
+
+                @Override
+                public void fail() {
+                }
+            });
+        }
+    }
+
+    private void updateField(double lat, double lon) {
+        try {
+            GeomagneticField gf = new GeomagneticField((float) lat, (float) lon, 0f, System.currentTimeMillis());
+            declination = gf.getDeclination();
+            expectedField = gf.getFieldStrength() / 1000f;
+        } catch (Throwable t) {
+            declination = 0f;
+            expectedField = 0f;
+        }
+    }
+
+    private void showLocation(double lat, double lon) {
+        double[] geod = geodesic(lat, lon);
+        double distKm = geod[0] / 1000.0;
+        String wind = winds[(int) Math.round(geod[1] / 45.0) % 8];
+        if (rowDir != null) Ui.setValue(rowDir, getString(R.string.qibla_deg, Math.round(geod[1])) + " · " + wind);
+        if (rowDist != null) Ui.setValue(rowDist, getString(R.string.qibla_km, String.format(Locale.US, "%,d", Math.round(distKm))));
+    }
+
+    private String offsetText() {
+        return String.format(Locale.US, "%+.0f°", offset);
+    }
+
+    private void nudge(float d) {
+        offset = Math.max(-30f, Math.min(30f, offset + d));
+        Store.putRaw(this, KEY_OFF, String.valueOf(offset));
+        Ui.setValue(rowOff, offsetText());
+        Ui.tick(rowOff);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         if (sm == null || compass == null) return;
+        hasHeading = false;
+        aligned = false;
+        alignedSince = 0;
         if (rot != null) {
             sm.registerListener(this, rot, SensorManager.SENSOR_DELAY_GAME);
+            if (mag != null) sm.registerListener(this, mag, SensorManager.SENSOR_DELAY_UI);
         } else if (acc != null && mag != null) {
             sm.registerListener(this, acc, SensorManager.SENSOR_DELAY_GAME);
             sm.registerListener(this, mag, SensorManager.SENSOR_DELAY_GAME);
@@ -148,66 +237,155 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
     }
 
     @Override
+    protected void onDestroy() {
+        destroyed = true;
+        super.onDestroy();
+    }
+
+    @Override
     public void onAccuracyChanged(Sensor s, int a) {
-        accuracy = a;
-        if (hint != null) {
-            hint.setText(a <= SensorManager.SENSOR_STATUS_ACCURACY_LOW ? R.string.qibla_calibrate : R.string.empty_text);
-        }
+        if (s.getType() == Sensor.TYPE_MAGNETIC_FIELD) magAcc = a;
+    }
+
+    private boolean interference() {
+        if (!fieldSeen || expectedField <= 0f) return false;
+        float tol = Math.max(9f, expectedField * 0.22f);
+        return Math.abs(fieldNow - expectedField) > tol;
+    }
+
+    private boolean reliable() {
+        if (magAcc < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) return false;
+        if (headingAcc >= 0f && headingAcc > 0.35f) return false;
+        return !interference();
     }
 
     @Override
     public void onSensorChanged(SensorEvent e) {
-        float az;
         int type = e.sensor.getType();
-        if (type == Sensor.TYPE_ROTATION_VECTOR) {
+        if (type == Sensor.TYPE_MAGNETIC_FIELD) {
+            float m = (float) Math.sqrt(e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]);
+            if (!fieldSeen) {
+                fieldNow = m;
+                fieldSeen = true;
+            } else {
+                fieldNow += (m - fieldNow) * 0.12f;
+            }
+            if (rot != null) return;
+            for (int i = 0; i < 3; i++) geo[i] = geo[i] * 0.8f + e.values[i] * 0.2f;
+            if (!hasAcc || !SensorManager.getRotationMatrix(rm, null, grav, geo)) return;
+        } else if (type == Sensor.TYPE_ROTATION_VECTOR) {
             SensorManager.getRotationMatrixFromVector(rm, e.values);
-            az = azimuth();
+            headingAcc = e.values.length >= 5 ? e.values[4] : -1f;
         } else if (type == Sensor.TYPE_ACCELEROMETER) {
             for (int i = 0; i < 3; i++) grav[i] = grav[i] * 0.8f + e.values[i] * 0.2f;
             hasAcc = true;
             return;
-        } else if (type == Sensor.TYPE_MAGNETIC_FIELD) {
-            for (int i = 0; i < 3; i++) geo[i] = geo[i] * 0.8f + e.values[i] * 0.2f;
-            if (!hasAcc || !SensorManager.getRotationMatrix(rm, null, grav, geo)) return;
-            az = azimuth();
         } else {
             return;
         }
-        float h = (az + declination + 360f) % 360f;
-        if (Float.isNaN(heading)) heading = h;
-        else heading = (heading + delta(heading, h) * 0.2f + 360f) % 360f;
+        process();
+    }
+
+    private int displayRotation() {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) return getDisplay().getRotation();
+            return ((WindowManager) getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRotation();
+        } catch (Throwable t) {
+            return Surface.ROTATION_0;
+        }
+    }
+
+    private void process() {
+        float[] m = rm;
+        int r = displayRotation();
+        if (r != Surface.ROTATION_0) {
+            int ax, ay;
+            if (r == Surface.ROTATION_90) {
+                ax = SensorManager.AXIS_Y;
+                ay = SensorManager.AXIS_MINUS_X;
+            } else if (r == Surface.ROTATION_180) {
+                ax = SensorManager.AXIS_MINUS_X;
+                ay = SensorManager.AXIS_MINUS_Y;
+            } else {
+                ax = SensorManager.AXIS_MINUS_Y;
+                ay = SensorManager.AXIS_X;
+            }
+            if (!SensorManager.remapCoordinateSystem(rm, ax, ay, rm2)) return;
+            m = rm2;
+        }
+        float flat = Math.abs(m[8]);
+        if (upright) {
+            if (flat > 0.62f) upright = false;
+        } else if (flat < 0.42f) {
+            upright = true;
+        }
+        float east = upright ? -m[2] : m[1];
+        float north = upright ? -m[5] : m[4];
+        float len = (float) Math.hypot(east, north);
+        if (len < 0.05f) return;
+        east /= len;
+        north /= len;
+        if (!hasHeading) {
+            hx = east;
+            hy = north;
+            hasHeading = true;
+        } else {
+            float dot = Math.max(-1f, Math.min(1f, hx * east + hy * north));
+            float diffDeg = (float) Math.toDegrees(Math.acos(dot));
+            float a = Math.max(0.07f, Math.min(0.6f, 0.07f + diffDeg / 40f * 0.5f));
+            hx += (east - hx) * a;
+            hy += (north - hy) * a;
+            float n = (float) Math.hypot(hx, hy);
+            if (n < 1e-4f) {
+                hx = east;
+                hy = north;
+            } else {
+                hx /= n;
+                hy /= n;
+            }
+        }
+        float h = (float) Math.toDegrees(Math.atan2(hx, hy));
+        heading = ((h + declination + offset) % 360f + 360f) % 360f;
         compass.setHeading(heading);
 
+        long now = System.currentTimeMillis();
+        boolean ok = reliable();
         float diff = delta(heading, (float) qibla);
-        boolean now = Math.abs(diff) <= 3f;
-        if (now != aligned) {
-            aligned = now;
-            compass.setAligned(now);
-            if (now) {
+        boolean within = Math.abs(diff) <= (aligned ? 4f : 2.5f);
+        if (ok && within) {
+            if (alignedSince == 0) alignedSince = now;
+        } else {
+            alignedSince = 0;
+        }
+        boolean nowAligned = ok && within && now - alignedSince >= 350;
+        if (nowAligned != aligned) {
+            aligned = nowAligned;
+            compass.setAligned(nowAligned);
+            if (nowAligned) {
                 Ui.tick(compass);
                 Anim.bounce(guide);
             }
         }
-        long t = System.currentTimeMillis();
-        if (t - lastText > 120) {
-            lastText = t;
-            guide.setTextColor(Ui.color(this, now ? R.color.ok : R.color.text_primary));
-            int deg = Math.round(Math.abs(diff));
-            guide.setText(now ? getString(R.string.qibla_aligned)
-                    : getString(diff > 0 ? R.string.qibla_turn_right : R.string.qibla_turn_left, deg));
+        compass.setReliable(ok);
+        if (now - lastText > 120) {
+            lastText = now;
+            if (!ok) {
+                guide.setTextColor(Ui.color(this, R.color.warn));
+                guide.setText(interference() ? R.string.qibla_interference : R.string.qibla_calibrate);
+            } else {
+                guide.setTextColor(Ui.color(this, aligned ? R.color.ok : R.color.text_primary));
+                int deg = Math.round(Math.abs(diff));
+                guide.setText(aligned ? getString(R.string.qibla_aligned)
+                        : getString(diff > 0 ? R.string.qibla_turn_right : R.string.qibla_turn_left, deg));
+            }
             if (rowNow != null) Ui.setValue(rowNow, Math.round(heading) + "°");
-        }
-    }
-
-    /** Heading of the phone's top edge; when the phone stands upright the back camera direction is used instead. */
-    private float azimuth() {
-        SensorManager.getOrientation(rm, ori);
-        if (Math.abs(ori[1]) > 1.1f || Math.abs(ori[2]) > 1.9f) {
-            if (SensorManager.remapCoordinateSystem(rm, SensorManager.AXIS_X, SensorManager.AXIS_Z, rm2)) {
-                SensorManager.getOrientation(rm2, ori);
+            if (rowAcc != null) {
+                int lvl = magAcc;
+                Ui.setValue(rowAcc, getString(interference() ? R.string.qibla_acc_low
+                        : lvl >= SensorManager.SENSOR_STATUS_ACCURACY_HIGH ? R.string.qibla_acc_high
+                        : lvl >= SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM ? R.string.qibla_acc_medium : R.string.qibla_acc_low));
             }
         }
-        return (float) Math.toDegrees(ori[0]);
     }
 
     private static float delta(float from, float to) {
@@ -217,7 +395,6 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
         return d;
     }
 
-    /** {distance in metres, initial bearing in degrees from true north} on the WGS-84 ellipsoid (Vincenty inverse). */
     static double[] geodesic(double lat1d, double lon1d) {
         final double a = 6378137.0, f = 1 / 298.257223563, bb = (1 - f) * a;
         double L = Math.toRadians(KAABA_LON - lon1d);
@@ -257,17 +434,15 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
         double dl = Math.toRadians(KAABA_LON - lon);
         double y = Math.sin(dl) * Math.cos(p2);
         double x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
-        double dp = p2 - p1;
-        double h = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+        double h = Math.sin((p2 - p1) / 2) * Math.sin((p2 - p1) / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
         return new double[]{2 * 6371008.8 * Math.asin(Math.min(1.0, Math.sqrt(h))), (Math.toDegrees(Math.atan2(y, x)) + 360.0) % 360.0};
     }
 
-    /** Dial that turns with the phone; the qibla needle and the Kaaba mark are fixed on the dial. */
     static final class CompassView extends View {
-        private final double qibla;
-        private float heading, glow;
-        private boolean aligned;
-        private ValueAnimator glowAnim;
+        private double qibla;
+        private float heading, glow, trust = 1f;
+        private boolean aligned, reliable = true;
+        private ValueAnimator glowAnim, trustAnim;
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -285,9 +460,27 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
             text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         }
 
+        void setQibla(double q) {
+            qibla = q;
+            invalidate();
+        }
+
         void setHeading(float h) {
             heading = h;
             invalidate();
+        }
+
+        void setReliable(boolean r) {
+            if (r == reliable) return;
+            reliable = r;
+            if (trustAnim != null) trustAnim.cancel();
+            trustAnim = ValueAnimator.ofFloat(trust, r ? 1f : 0f);
+            trustAnim.setDuration(Anim.D_MED);
+            trustAnim.addUpdateListener(v -> {
+                trust = (float) v.getAnimatedValue();
+                invalidate();
+            });
+            trustAnim.start();
         }
 
         void setAligned(boolean a) {
@@ -316,9 +509,9 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
             float r = Math.min(cx, cy) - 16 * d;
             int ok = Ui.color(c, R.color.ok);
-            int accent = ColorUtils.blendARGB(Ui.color(c, R.color.accent), ok, glow);
+            int warn = Ui.color(c, R.color.warn);
+            int accent = ColorUtils.blendARGB(ColorUtils.blendARGB(warn, Ui.color(c, R.color.accent), trust), ok, glow);
 
-            // glow behind the dial when facing the qibla
             if (glow > 0.01f) {
                 fill.setShader(new RadialGradient(cx, cy, r + 16 * d, new int[]{Ui.alpha(ok, 0), Ui.alpha(ok, (int) (110 * glow))},
                         new float[]{0.86f, 1f}, Shader.TileMode.CLAMP));
@@ -333,7 +526,6 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
             fill.setColor(Ui.color(c, R.color.surface));
             cv.drawCircle(cx, cy, r * 0.62f, fill);
 
-            // fixed pointer for the direction the phone faces
             path.reset();
             path.moveTo(cx, cy - r + 6 * d);
             path.lineTo(cx - 8 * d, cy - r - 10 * d);
@@ -359,7 +551,6 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
                 cv.rotate(90f, cx, cy);
             }
 
-            // qibla needle and Kaaba mark
             cv.save();
             cv.rotate((float) qibla, cx, cy);
             stroke.setStrokeWidth(4 * d);
@@ -379,10 +570,11 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
             cv.drawRoundRect(box, 4 * d, 4 * d, fill);
             fill.setColor(0xFFD4AF37);
             cv.drawRect(box.left, box.top + kw * 0.5f, box.right, box.top + kw * 0.82f, fill);
+            fill.setColor(0xFFD4AF37);
+            cv.drawRoundRect(cx - kw * 0.22f, ky + kw * 0.1f, cx + kw * 0.22f, ky + kw * 0.78f, 1.5f * d, 1.5f * d, fill);
             cv.restore();
             cv.restore();
 
-            // centre hub and live heading
             fill.setColor(accent);
             cv.drawCircle(cx, cy, 7 * d, fill);
             fill.setColor(Ui.color(c, R.color.surface));

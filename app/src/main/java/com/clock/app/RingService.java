@@ -46,6 +46,7 @@ public class RingService extends Service {
     private float maxVol = 1f;
     private float rampInc = 0.06f;
     private boolean snoozed;
+    private boolean adhanSpecial;
     private AudioManager audio;
     private ContentObserver volumeGuard;
     private int guardVolume = -1;
@@ -66,7 +67,7 @@ public class RingService extends Service {
     };
 
     private final Runnable autoStop = () -> {
-        Notif.missedRing(this, kind, label);
+        if (!Ring.KIND_ADHAN.equals(kind)) Notif.missedRing(this, kind, label);
         end();
     };
 
@@ -116,12 +117,18 @@ public class RingService extends Service {
         chainLabel = i.getStringExtra("chainLabel") == null ? "" : i.getStringExtra("chainLabel");
         active = true;
         snoozed = false;
-        startVolumeGuard();
+        adhanSpecial = false;
+        final boolean adhan = Ring.KIND_ADHAN.equals(kind);
+        if (!adhan) startVolumeGuard();
 
         Alarm al = Ring.KIND_ALARM.equals(kind) ? Alarms.get(this, id) : null;
         boolean vibrate = al != null ? al.vibrate : Store.defaultVibrate(this);
         boolean ramp = al != null && al.ramp;
         String sound = al != null ? al.sound : "";
+        if (adhan) {
+            ramp = true;
+            sound = PrayerTimes.cfg(this).adhanSound;
+        }
 
         try {
             ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(al), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
@@ -135,13 +142,14 @@ public class RingService extends Service {
         } catch (Exception ignored) {
         }
 
-        maxVol = al != null ? al.volume / 100f : 1f;
-        rampInc = al != null ? maxVol * 0.9f / Math.max(5, al.rampSec) : 0.06f;
-        vol = ramp ? Math.min(0.1f, maxVol) : maxVol;
+        maxVol = al != null ? al.volume / 100f : adhan ? 0.9f : 1f;
+        rampInc = al != null ? maxVol * 0.9f / Math.max(5, al.rampSec) : adhan ? 0.16f : 0.06f;
+        vol = ramp ? Math.min(adhan ? 0.25f : 0.1f, maxVol) : maxVol;
         startSound(sound);
         if (ramp) h.postDelayed(rampStep, 1000);
         if (vibrate) startVibration();
         int stopMin = al != null && al.silenceMin > 0 ? al.silenceMin : Store.silenceMin(this);
+        if (adhan) stopMin = adhanSpecial ? 8 : 1;
         h.postDelayed(autoStop, stopMin * 60000L);
         try {
             startActivity(activityIntent());
@@ -163,6 +171,7 @@ public class RingService extends Service {
 
     private Notification buildNotification(Alarm al) {
         boolean isAlarm = Ring.KIND_ALARM.equals(kind);
+        if (Ring.KIND_ADHAN.equals(kind)) return buildAdhanNotification();
         String title = getString(isAlarm ? R.string.alarm : R.string.timer);
         String text = label.isEmpty()
                 ? (isAlarm ? Fmt.time(this, System.currentTimeMillis(), TimeZone.getDefault(), false) : getString(R.string.timer_done))
@@ -188,12 +197,39 @@ public class RingService extends Service {
         return b.build();
     }
 
+    private Notification buildAdhanNotification() {
+        PendingIntent full = PendingIntent.getActivity(this, 7, activityIntent(), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PrayerTimes.Cfg g = PrayerTimes.cfg(this);
+        return new NotificationCompat.Builder(this, Notif.CH_RING)
+                .setSmallIcon(R.drawable.ic_mosque)
+                .setContentTitle(getString(R.string.adhan_now, label))
+                .setContentText(g.place)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setFullScreenIntent(full, true)
+                .setContentIntent(full)
+                .addAction(0, getString(R.string.stop), svc(A_STOP, 3))
+                .build();
+    }
+
     private void startSound(String sound) {
+        final boolean adhan = Ring.KIND_ADHAN.equals(kind);
         Uri uri = null;
         if (sound != null && !sound.isEmpty()) {
             try {
-                uri = Uri.parse(sound);
+                uri = sound.startsWith("raw:") ? AdhanSounds.uri(this, sound) : Uri.parse(sound);
+                adhanSpecial = adhan && uri != null;
             } catch (Exception ignored) {
+            }
+        }
+        if (adhan && uri == null) {
+            int rid = getResources().getIdentifier("adhan", "raw", getPackageName());
+            if (rid != 0) {
+                uri = Uri.parse("android.resource://" + getPackageName() + "/" + rid);
+                adhanSpecial = true;
             }
         }
         if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
@@ -206,12 +242,14 @@ public class RingService extends Service {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build());
             mp.setDataSource(this, uri);
-            mp.setLooping(true);
+            mp.setLooping(!(adhan && adhanSpecial));
+            if (adhan && adhanSpecial) mp.setOnCompletionListener(x -> end());
             mp.prepare();
             mp.setVolume(vol, vol);
             mp.start();
             player = mp;
         } catch (Exception e) {
+            adhanSpecial = false;
             if (sound != null && !sound.isEmpty()) startSound("");
         }
     }
@@ -235,12 +273,13 @@ public class RingService extends Service {
                 vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
             }
             if (vibrator == null || !vibrator.hasVibrator()) return;
-            long[] pattern = {0, 700, 500, 700, 1000};
+            final boolean adhan = Ring.KIND_ADHAN.equals(kind);
+            long[] pattern = adhan ? new long[]{0, 450, 300, 450} : new long[]{0, 700, 500, 700, 1000};
             AudioAttributes attrs = new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build();
-            vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0), attrs);
+            vibrator.vibrate(VibrationEffect.createWaveform(pattern, adhan ? -1 : 0), attrs);
         } catch (Exception ignored) {
         }
     }
