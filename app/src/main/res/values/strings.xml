@@ -682,4 +682,49 @@
     <string name="glass_soft">خفيفة</string>
     <string name="glass_normal">متوسطة</string>
     <string name="glass_strong">قوية</string>
+
+    <string name="qibla_interference">تشويش مغناطيسي: ابتعد عن المعادن والمغانط وحرّك الهاتف على شكل ٨</string>
+    <string name="qibla_offset">تصحيح يدوي</string>
+    <string name="qibla_reset">إعادة الضبط</string>
+    <string name="qibla_accuracy">دقة البوصلة</string>
+    <string name="qibla_acc_high">عالية</string>
+    <string name="qibla_acc_medium">متوسطة</string>
+    <string name="qibla_acc_low">ضعيفة، عايِر البوصلة</string>
+    <string name="adhan_title">الأذان</string>
+    <string name="adhan_now">حان الآن موعد أذان %s</string>
+    <string name="adhan_slide">اسحب لإيقاف الأذان</string>
+    <string name="adhan_screen">الأذان بشاشة كاملة</string>
+    <string name="adhan_screen_sub">يظهر الأذان بشاشة مثل شاشة المنبه ويعمل فوق شاشة القفل</string>
+    <string name="adhan_sound">صوت الأذان</string>
+    <string name="adhan_sound_default">الافتراضي</string>
+    <string name="adhan_sound_custom">ملف مخصص</string>
+    <string name="adhan_pick_file">اختيار ملف صوتي</string>
+    <string name="adhan_pick_fail">تعذّر فتح منتقي الملفات</string>
+    <string name="adhan_test">تجربة الأذان</string>
+    <string name="adhan_test_fail">تعذّر تشغيل الأذان</string>
+    <string name="tasbih_device_title">عدّاد التسبيح</string>
+    <string name="tasbih_count_label">عدّ</string>
+    <string name="tasbih_reset_label">تصفير</string>
+    <string name="tasbih_hint_dev">اضغط زر العدّ في أي وقت، وللتصفير اضغط مطولًا على الزر الصغير</string>
+    <string name="tasbih_reset_hold">اضغط مطولًا على زر التصفير</string>
+    <string name="tasbih_mode_digital">إلكترونية</string>
+    <string name="tasbih_mode_beads">خرز</string>
+    <string name="tasbih_lcd_goal">الهدف %d</string>
+    <string name="tasbih_lcd_round">جولة %d</string>
+    <string-array name="adhan_muezzins">
+        <item>عبد الباسط عبد الصمد</item>
+        <item>أحمد نعينع</item>
+        <item>مالك شبعة (أذان الفجر)</item>
+        <item>حمد الدغريري</item>
+        <item>حمدان المالكي</item>
+        <item>إبراهيم العرقاني</item>
+        <item>ماجد الهمذاني</item>
+        <item>أذان مكة</item>
+        <item>منصور الزهراني</item>
+        <item>مشاري العفاسي</item>
+        <item>محمد المنشاوي</item>
+        <item>محمد رفعت</item>
+        <item>ناصر القطامي</item>
+        <item>صهيب خطبا</item>
+    </string-array>
 </resources>

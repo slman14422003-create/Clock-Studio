@@ -682,4 +682,49 @@
     <string name="glass_soft">Soft</string>
     <string name="glass_normal">Medium</string>
     <string name="glass_strong">Strong</string>
+
+    <string name="qibla_interference">Magnetic interference: move away from metal and magnets and move the phone in a figure 8</string>
+    <string name="qibla_offset">Manual correction</string>
+    <string name="qibla_reset">Reset</string>
+    <string name="qibla_accuracy">Compass accuracy</string>
+    <string name="qibla_acc_high">High</string>
+    <string name="qibla_acc_medium">Medium</string>
+    <string name="qibla_acc_low">Low, calibrate the compass</string>
+    <string name="adhan_title">Adhan</string>
+    <string name="adhan_now">It is time for the %s adhan</string>
+    <string name="adhan_slide">Slide to stop the adhan</string>
+    <string name="adhan_screen">Full-screen adhan</string>
+    <string name="adhan_screen_sub">Shows the adhan on an alarm-style screen, over the lock screen</string>
+    <string name="adhan_sound">Adhan sound</string>
+    <string name="adhan_sound_default">Default</string>
+    <string name="adhan_sound_custom">Custom file</string>
+    <string name="adhan_pick_file">Choose an audio file</string>
+    <string name="adhan_pick_fail">Could not open the file picker</string>
+    <string name="adhan_test">Test the adhan</string>
+    <string name="adhan_test_fail">Could not play the adhan</string>
+    <string name="tasbih_device_title">TALLY COUNTER</string>
+    <string name="tasbih_count_label">COUNT</string>
+    <string name="tasbih_reset_label">RESET</string>
+    <string name="tasbih_hint_dev">Press the count button any time; hold the small button to reset</string>
+    <string name="tasbih_reset_hold">Press and hold the reset button</string>
+    <string name="tasbih_mode_digital">Electronic</string>
+    <string name="tasbih_mode_beads">Beads</string>
+    <string name="tasbih_lcd_goal">GOAL %d</string>
+    <string name="tasbih_lcd_round">ROUND %d</string>
+    <string-array name="adhan_muezzins">
+        <item>Abdul Basit</item>
+        <item>Ahmad Nuaina</item>
+        <item>Malek Shabaa (Fajr adhan)</item>
+        <item>Hamad Al-Daghriri</item>
+        <item>Hamdan Al-Malki</item>
+        <item>Ibrahim Al-Arkani</item>
+        <item>Majed Al-Hamathani</item>
+        <item>Makkah adhan</item>
+        <item>Mansoor Al-Zahrani</item>
+        <item>Mishary Alafasi</item>
+        <item>Mohammad Al-Menshawy</item>
+        <item>Mohammad Refaat</item>
+        <item>Nasser Al-Qatami</item>
+        <item>Suhaib Khatba</item>
+    </string-array>
 </resources>
