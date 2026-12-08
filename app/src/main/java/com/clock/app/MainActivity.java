@@ -206,6 +206,14 @@ public class MainActivity extends BaseActivity implements TabView.Host {
     }
 
     private void handle(Intent in) {
+        try {
+            handleIntent(in);
+        } catch (Throwable t) {
+            // an unexpected intent from another app must never crash the clock
+        }
+    }
+
+    private void handleIntent(Intent in) {
         if (in == null) return;
         String a = in.getAction();
         if (A_NEW_ALARM.equals(a)) {
@@ -218,6 +226,8 @@ public class MainActivity extends BaseActivity implements TabView.Host {
             Intent ed = new Intent(this, AlarmEditActivity.class).putExtra("id", 0);
             if (h >= 0 && h < 24 && m >= 0 && m < 60) {
                 ed.putExtra("pre_h", h).putExtra("pre_m", m);
+                long date = in.getLongExtra("date", 0L);
+                if (date > System.currentTimeMillis() - 24L * 3600 * 1000) ed.putExtra("pre_date", date);
                 if (label != null) ed.putExtra("pre_label", label.length() > 60 ? label.substring(0, 60) : label);
             }
             Ui.openSheet(this, ed);

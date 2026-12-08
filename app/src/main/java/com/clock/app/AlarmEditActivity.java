@@ -76,6 +76,14 @@ public class AlarmEditActivity extends BaseActivity {
                 alarm.minute = Math.max(0, Math.min(59, pre.getIntExtra("pre_m", 0)));
                 String pl = pre.getStringExtra("pre_label");
                 if (pl != null) alarm.label = pl;
+                long pd = pre.getLongExtra("pre_date", 0L);
+                if (pd > 0 && alarm.days == 0) {
+                    Calendar k = Calendar.getInstance();
+                    k.setTimeInMillis(pd);
+                    k.set(Calendar.HOUR_OF_DAY, 12);
+                    k.set(Calendar.MINUTE, 0);
+                    alarm.date = k.getTimeInMillis();
+                }
             }
         }
 
