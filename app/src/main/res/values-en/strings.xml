@@ -210,6 +210,14 @@
         <item>ISNA (North America)</item>
         <item>Karachi (Univ. of Islamic Sciences)</item>
         <item>Diyanet (Turkey)</item>
+        <item>Jordan (Ministry of Awqaf)</item>
+        <item>Gulf Region</item>
+        <item>Kuwait</item>
+        <item>Qatar</item>
+        <item>Dubai</item>
+        <item>Morocco</item>
+        <item>Tunisia</item>
+        <item>Algeria</item>
     </string-array>
 
     <!-- smart assistant, qibla, tasbih, prayer tracker -->
@@ -727,4 +735,9 @@
         <item>Nasser Al-Qatami</item>
         <item>Suhaib Khatba</item>
     </string-array>
+    <string name="qibla_dir_mag">Qibla on a regular compass</string>
+    <string name="qibla_calibrate_here">Set my current heading as Qibla</string>
+    <string name="qibla_calibrate_hint">Face a Qibla you trust (a mosque mihrab or a reliable compass), then tap the button so the app learns the difference and corrects the compass. “Reset” removes the correction.</string>
+    <string name="qibla_calibrate_done">Correction saved</string>
+    <string name="qibla_calibrate_wait">Move the phone a little, then try again</string>
 </resources>

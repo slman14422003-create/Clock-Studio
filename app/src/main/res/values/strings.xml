@@ -210,6 +210,14 @@
         <item>أمريكا الشمالية (ISNA)</item>
         <item>جامعة العلوم الإسلامية بكراتشي</item>
         <item>رئاسة الشؤون الدينية التركية</item>
+        <item>وزارة الأوقاف الأردنية</item>
+        <item>منطقة الخليج</item>
+        <item>الكويت</item>
+        <item>قطر</item>
+        <item>دبي</item>
+        <item>المغرب</item>
+        <item>تونس</item>
+        <item>الجزائر</item>
     </string-array>
 
     <!-- smart assistant, qibla, tasbih, prayer tracker -->
@@ -727,4 +735,9 @@
         <item>ناصر القطامي</item>
         <item>صهيب خطبا</item>
     </string-array>
+    <string name="qibla_dir_mag">القبلة على البوصلة العادية</string>
+    <string name="qibla_calibrate_here">اضبط اتجاهي الحالي كقبلة</string>
+    <string name="qibla_calibrate_hint">قف باتجاه قبلة معروفة (محراب مسجد أو بوصلة موثوقة) ثم اضغط الزر ليتعلّم التطبيق الفرق ويصحّح البوصلة. «إعادة الضبط» تلغي التصحيح.</string>
+    <string name="qibla_calibrate_done">تم حفظ التصحيح</string>
+    <string name="qibla_calibrate_wait">حرّك الهاتف قليلًا ثم أعد المحاولة</string>
 </resources>
