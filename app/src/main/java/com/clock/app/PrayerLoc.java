@@ -31,9 +31,6 @@ final class PrayerLoc {
     static void locate(Context c, final Cb cb) {
         final AtomicBoolean done = new AtomicBoolean();
         final Handler main = new Handler(Looper.getMainLooper());
-        final Runnable timeout = () -> {
-            if (done.compareAndSet(false, true)) cb.fail();
-        };
         try {
             LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
             if (lm == null) {
@@ -48,31 +45,40 @@ final class PrayerLoc {
                 } catch (SecurityException ignored) {
                 }
             }
-            if (best != null) {
+            if (best != null && System.currentTimeMillis() - best.getTime() < 2 * 3600000L) {
                 cb.on(best.getLatitude(), best.getLongitude());
                 return;
             }
+            // An old fix may belong to another city: ask for a fresh one and only fall back to the old fix if that fails.
+            final Location stale = best;
+            final Runnable giveUp = () -> {
+                if (stale != null) cb.on(stale.getLatitude(), stale.getLongitude());
+                else cb.fail();
+            };
+            final Runnable timeout2 = () -> {
+                if (done.compareAndSet(false, true)) giveUp.run();
+            };
             String prov = null;
             if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) prov = LocationManager.NETWORK_PROVIDER;
             else if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) prov = LocationManager.GPS_PROVIDER;
             if (prov == null) {
-                cb.fail();
+                giveUp.run();
                 return;
             }
-            main.postDelayed(timeout, 20000);
+            main.postDelayed(timeout2, stale != null ? 8000 : 20000);
             if (Build.VERSION.SDK_INT >= 30) {
                 lm.getCurrentLocation(prov, null, c.getMainExecutor(), loc -> {
                     if (!done.compareAndSet(false, true)) return;
-                    main.removeCallbacks(timeout);
+                    main.removeCallbacks(timeout2);
                     if (loc != null) cb.on(loc.getLatitude(), loc.getLongitude());
-                    else cb.fail();
+                    else giveUp.run();
                 });
             } else {
                 lm.requestSingleUpdate(prov, new LocationListener() {
                     @Override
                     public void onLocationChanged(Location l) {
                         if (!done.compareAndSet(false, true)) return;
-                        main.removeCallbacks(timeout);
+                        main.removeCallbacks(timeout2);
                         cb.on(l.getLatitude(), l.getLongitude());
                     }
 

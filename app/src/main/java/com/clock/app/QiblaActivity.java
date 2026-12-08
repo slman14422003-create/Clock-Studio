@@ -38,7 +38,7 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
     private Sensor rot, acc, mag;
     private CompassView compass;
     private TextView guide, hint;
-    private LinearLayout rowNow, rowDir, rowDist, rowAcc, rowOff;
+    private LinearLayout rowNow, rowDir, rowMag, rowDist, rowAcc, rowOff;
     private double qibla = -1;
     private float declination, expectedField;
     private float offset;
@@ -49,7 +49,8 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
     private long alignedSince, lastText;
     private final float[] grav = new float[3], geo = new float[3];
     private boolean hasAcc;
-    private final float[] rm = new float[9], rm2 = new float[9];
+    private final float[] rm = new float[9], rm2 = new float[9], rv4 = new float[4];
+    private float rawHeading = Float.NaN;
     private int magAcc = SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM;
     private float headingAcc = -1f;
     private float fieldNow;
@@ -129,6 +130,8 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
         LinearLayout rows = Ui.group(this);
         rowDir = Ui.row(this, R.drawable.ic_kaaba, R.color.ok, getString(R.string.qibla_dir), "--", false, null);
         Ui.addRow(rows, rowDir, true);
+        rowMag = Ui.row(this, R.drawable.ic_compass, R.color.info, getString(R.string.qibla_dir_mag), "--", false, null);
+        Ui.addRow(rows, rowMag, true);
         rowDist = Ui.row(this, R.drawable.ic_globe, R.color.info, getString(R.string.qibla_distance), "--", false, null);
         Ui.addRow(rows, rowDist, true);
         Ui.addRow(rows, Ui.row(this, R.drawable.ic_mosque, R.color.violet, getString(R.string.location),
@@ -148,14 +151,23 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
         LinearLayout chips = new LinearLayout(this);
         chips.setGravity(Gravity.CENTER);
         chips.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 8), 0);
+        chips.addView(Ui.chipView(this, "−5°", v -> nudge(-5f)));
         chips.addView(Ui.chipView(this, "−1°", v -> nudge(-1f)));
         chips.addView(Ui.chipView(this, "+1°", v -> nudge(1f)));
+        chips.addView(Ui.chipView(this, "+5°", v -> nudge(5f)));
         chips.addView(Ui.chipView(this, getString(R.string.qibla_reset), v -> {
             offset = 0f;
             Store.putRaw(this, KEY_OFF, "0");
             Ui.setValue(rowOff, offsetText());
         }));
         col.addView(chips);
+        LinearLayout setRow = Ui.group(this);
+        Ui.addRow(setRow, Ui.row(this, R.drawable.ic_kaaba, R.color.ok, getString(R.string.qibla_calibrate_here),
+                null, true, v -> calibrateHere()), true);
+        LinearLayout.LayoutParams setLp = new LinearLayout.LayoutParams(-1, -2);
+        setLp.topMargin = Ui.dp(this, 10);
+        col.addView(setRow, setLp);
+        col.addView(Ui.footnote(this, getString(R.string.qibla_calibrate_hint)));
         col.addView(Ui.footnote(this, getString(R.string.qibla_true_north)));
 
         if (rot == null && (acc == null || mag == null)) guide.setText(R.string.qibla_no_sensor);
@@ -199,7 +211,9 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
         double[] geod = geodesic(lat, lon);
         double distKm = geod[0] / 1000.0;
         String wind = winds[(int) Math.round(geod[1] / 45.0) % 8];
+        float mag = (float) (((geod[1] - declination) % 360.0 + 360.0) % 360.0);
         if (rowDir != null) Ui.setValue(rowDir, getString(R.string.qibla_deg, Math.round(geod[1])) + " · " + wind);
+        if (rowMag != null) Ui.setValue(rowMag, Math.round(mag) + "°");
         if (rowDist != null) Ui.setValue(rowDist, getString(R.string.qibla_km, String.format(Locale.US, "%,d", Math.round(distKm))));
     }
 
@@ -208,10 +222,25 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
     }
 
     private void nudge(float d) {
-        offset = Math.max(-30f, Math.min(30f, offset + d));
+        setOffset(offset + d);
+    }
+
+    private void setOffset(float v) {
+        float o = ((v + 180f) % 360f + 360f) % 360f - 180f;
+        offset = Math.max(-180f, Math.min(180f, o));
         Store.putRaw(this, KEY_OFF, String.valueOf(offset));
         Ui.setValue(rowOff, offsetText());
         Ui.tick(rowOff);
+    }
+
+    /** The phone is pointed at a Qibla known from a mihrab or a trusted compass: store the difference as the correction. */
+    private void calibrateHere() {
+        if (Float.isNaN(rawHeading)) {
+            Ui.toast(this, getString(R.string.qibla_calibrate_wait));
+            return;
+        }
+        setOffset(delta(rawHeading, (float) qibla));
+        Ui.toast(this, getString(R.string.qibla_calibrate_done));
     }
 
     @Override
@@ -274,7 +303,16 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
             for (int i = 0; i < 3; i++) geo[i] = geo[i] * 0.8f + e.values[i] * 0.2f;
             if (!hasAcc || !SensorManager.getRotationMatrix(rm, null, grav, geo)) return;
         } else if (type == Sensor.TYPE_ROTATION_VECTOR) {
-            SensorManager.getRotationMatrixFromVector(rm, e.values);
+            try {
+                if (e.values.length > 4) {
+                    System.arraycopy(e.values, 0, rv4, 0, 4);
+                    SensorManager.getRotationMatrixFromVector(rm, rv4);
+                } else {
+                    SensorManager.getRotationMatrixFromVector(rm, e.values);
+                }
+            } catch (RuntimeException ex) {
+                return;
+            }
             headingAcc = e.values.length >= 5 ? e.values[4] : -1f;
         } else if (type == Sensor.TYPE_ACCELEROMETER) {
             for (int i = 0; i < 3; i++) grav[i] = grav[i] * 0.8f + e.values[i] * 0.2f;
@@ -345,6 +383,7 @@ public class QiblaActivity extends BaseActivity implements SensorEventListener {
             }
         }
         float h = (float) Math.toDegrees(Math.atan2(hx, hy));
+        rawHeading = ((h + declination) % 360f + 360f) % 360f;
         heading = ((h + declination + offset) % 360f + 360f) % 360f;
         compass.setHeading(heading);
 

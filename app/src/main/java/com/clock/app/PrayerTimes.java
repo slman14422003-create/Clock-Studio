@@ -33,9 +33,11 @@ final class PrayerTimes {
 
     static final int FAJR = 0, SUNRISE = 1, DHUHR = 2, ASR = 3, MAGHRIB = 4, ISHA = 5;
     static final int[] PRAYERS = {FAJR, DHUHR, ASR, MAGHRIB, ISHA};
+    /** Id of the quiet alarm that retries the download when no prayer time is known for the coming days. */
+    static final int RETRY = 99;
     private static final String[] KEYS = {"Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"};
     /** Aladhan method ids; -1 lets the service choose by location. */
-    static final int[] METHODS = {-1, 3, 4, 5, 2, 1, 13};
+    static final int[] METHODS = {-1, 3, 4, 5, 2, 1, 13, 23, 8, 9, 10, 16, 21, 18, 19};
     private static final String CFG = "prayer_cfg", CACHE = "prayer_cache";
     private static final Executor EXEC = Executors.newSingleThreadExecutor();
 
@@ -217,6 +219,7 @@ final class PrayerTimes {
     /** Ids 0..5 fire at the prayer time, ids 10..15 are the early reminder of the same prayer. */
     static void scheduleNext(Context c) {
         for (int i = 0; i < 16; i++) Sched.cancel(c, Sched.KIND_PRAYER, i);
+        Sched.cancel(c, Sched.KIND_PRAYER, RETRY);
         Cfg g = cfg(c);
         if (!g.configured || !g.notify) return;
         long now = System.currentTimeMillis();
@@ -251,6 +254,48 @@ final class PrayerTimes {
             cal.add(Calendar.DAY_OF_YEAR, 1);
         }
         if (best > 0) Sched.exact(c, best, Sched.KIND_PRAYER, bestId);
+        // No times known for the coming days (the cached month ran out while the app stayed closed): try again later.
+        if (best == 0 || !hasUpcoming(c, g, 2)) {
+            Sched.exact(c, now + (best == 0 ? 3 : 8) * 3600000L, Sched.KIND_PRAYER, RETRY);
+        }
+    }
+
+    /** True when the cache holds today and the next {@code ahead} days. */
+    static boolean hasUpcoming(Context c, Cfg g, int ahead) {
+        Calendar cal = Calendar.getInstance(TimeZone.getTimeZone(g.zone));
+        for (int i = 0; i <= ahead; i++) {
+            if (day(c, g, ymd(cal)) == null) return false;
+            cal.add(Calendar.DAY_OF_YEAR, 1);
+        }
+        return true;
+    }
+
+    /** Local date (yyyy-MM-dd) of an instant in the prayer time zone. */
+    static String ymdAt(long at, String zone) {
+        Calendar cal = Calendar.getInstance(TimeZone.getTimeZone(zone));
+        cal.setTimeInMillis(at);
+        return ymd(cal);
+    }
+
+    /**
+     * Downloads missing days in the background without opening the app (used when a prayer alarm fires and after a reboot),
+     * so the notifications and the adhan keep working for months. {@code done} runs on the worker thread when finished.
+     */
+    static void ensureFresh(Context c, final Runnable done) {
+        final Context app = c.getApplicationContext();
+        EXEC.execute(() -> {
+            try {
+                Cfg g = cfg(app);
+                if (g.configured && !hasUpcoming(app, g, 3)) {
+                    fetch(app, false);
+                    scheduleNext(app);
+                    WBase.refreshAll(app);
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (done != null) done.run();
+            }
+        });
     }
 
     /** Midnight of the Islamic night and the start of its last third (Maghrib to the next Fajr); {0, 0} when unknown. */
@@ -379,7 +424,7 @@ final class PrayerTimes {
             Calendar now = Calendar.getInstance(TimeZone.getTimeZone(g.zone));
             List<int[]> months = new ArrayList<>();
             months.add(new int[]{now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1});
-            if (now.get(Calendar.DAY_OF_MONTH) >= 26) {
+            if (now.get(Calendar.DAY_OF_MONTH) >= 20) {
                 Calendar nx = (Calendar) now.clone();
                 nx.add(Calendar.MONTH, 1);
                 months.add(new int[]{nx.get(Calendar.YEAR), nx.get(Calendar.MONTH) + 1});

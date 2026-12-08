@@ -127,7 +127,11 @@ public class RingService extends Service {
         String sound = al != null ? al.sound : "";
         if (adhan) {
             ramp = true;
-            sound = PrayerTimes.cfg(this).adhanSound;
+            sound = AdhanSounds.forPrayer(PrayerTimes.cfg(this).adhanSound, id);
+            try {
+                QuranPlayer.get().pause();
+            } catch (Throwable ignored) {
+            }
         }
 
         try {
@@ -226,11 +230,8 @@ public class RingService extends Service {
             }
         }
         if (adhan && uri == null) {
-            int rid = getResources().getIdentifier("adhan", "raw", getPackageName());
-            if (rid != 0) {
-                uri = Uri.parse("android.resource://" + getPackageName() + "/" + rid);
-                adhanSpecial = true;
-            }
+            uri = AdhanSounds.uri(this, AdhanSounds.DEFAULT);
+            if (uri != null) adhanSpecial = true;
         }
         if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
         if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);

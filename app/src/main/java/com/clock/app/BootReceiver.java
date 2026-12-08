@@ -28,6 +28,12 @@ public class BootReceiver extends BroadcastReceiver {
             PrayerTimes.scheduleNext(c);
         } catch (Throwable ignored) {
         }
+        final PendingResult pending = goAsync();
+        try {
+            PrayerTimes.ensureFresh(c, pending::finish);
+        } catch (Throwable ignored) {
+            pending.finish();
+        }
         String a = i == null ? null : i.getAction();
         if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
             try {

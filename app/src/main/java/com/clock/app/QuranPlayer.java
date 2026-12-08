@@ -33,8 +33,56 @@ final class QuranPlayer {
     private QuranData d;
     private QuranAudio.Reciter reciter;
     private int idx = -1;
-    private boolean playing, prepared;
+    private boolean playing, prepared, resumeOnGain;
+    private float vol = 1f;
+    private int retries;
     Listener listener;
+
+    /** Calls, other apps and the adhan take the audio focus: pause for a short loss, duck for a quiet one, stop for a full one. */
+    private final AudioManager.OnAudioFocusChangeListener focus = f -> {
+        switch (f) {
+            case AudioManager.AUDIOFOCUS_LOSS:
+                resumeOnGain = false;
+                pause();
+                abandonFocus();
+                break;
+            case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT:
+                if (playing) {
+                    resumeOnGain = true;
+                    pause();
+                }
+                break;
+            case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK:
+                setVol(0.3f);
+                break;
+            case AudioManager.AUDIOFOCUS_GAIN:
+                setVol(1f);
+                if (resumeOnGain) {
+                    resumeOnGain = false;
+                    resume();
+                }
+                break;
+            default:
+                break;
+        }
+    };
+
+    private void setVol(float v) {
+        vol = v;
+        try {
+            if (mp != null) mp.setVolume(v, v);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void abandonFocus() {
+        try {
+            if (app == null) return;
+            AudioManager am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) am.abandonAudioFocus(focus);
+        } catch (Throwable ignored) {
+        }
+    }
 
     boolean isPlaying() {
         return playing;
@@ -88,11 +136,12 @@ final class QuranPlayer {
         reciter = r;
         try {
             AudioManager am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
-            if (am != null) am.requestAudioFocus(f -> {
-                if (f == AudioManager.AUDIOFOCUS_LOSS || f == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause();
-            }, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+            if (am != null) am.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
         } catch (Throwable ignored) {
         }
+        resumeOnGain = false;
+        retries = 0;
+        vol = 1f;
         start(from);
     }
 
@@ -118,6 +167,11 @@ final class QuranPlayer {
             m.setOnPreparedListener(p -> {
                 if (mp != p) return;
                 prepared = true;
+                retries = 0;
+                try {
+                    p.setVolume(vol, vol);
+                } catch (Throwable ignored) {
+                }
                 p.start();
                 playing = true;
                 if (listener != null) listener.onAyah(mine);
@@ -128,7 +182,18 @@ final class QuranPlayer {
                 main.post(() -> start(mine + 1));
             });
             m.setOnErrorListener((p, what, extra) -> {
-                if (mp == p) fail();
+                if (mp != p) return true;
+                if (retries < 2) {
+                    // a dropped connection between two ayahs should not end the whole recitation: try the same ayah again
+                    retries++;
+                    release();
+                    main.postDelayed(() -> {
+                        if (idx == mine && mp == null) start(mine);
+                    }, 900L * retries);
+                } else {
+                    retries = 0;
+                    fail();
+                }
                 return true;
             });
             m.prepareAsync();
@@ -167,7 +232,9 @@ final class QuranPlayer {
     void stop() {
         release();
         playing = false;
+        resumeOnGain = false;
         idx = -1;
+        abandonFocus();
         fireState();
     }
 

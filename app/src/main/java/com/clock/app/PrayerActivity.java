@@ -174,7 +174,7 @@ public class PrayerActivity extends BaseActivity {
             LinearLayout times = Ui.group(this);
             for (int i = 0; i < 6; i++) {
                 LinearLayout row = Ui.row(this, P_ICONS[i], P_TILES[i], names[i], PrayerTimes.hm(this, today.hm[i]), false, null);
-                if (next != null && next.idx == i) {
+                if (next != null && next.idx == i && todayKey.equals(PrayerTimes.ymdAt(next.at, g.zone))) {
                     TextView t = row.findViewById(R.id.row_title);
                     TextView v = row.findViewById(R.id.row_value);
                     t.setTextColor(Ui.color(this, R.color.accent));
@@ -475,7 +475,8 @@ public class PrayerActivity extends BaseActivity {
     private void testAdhan() {
         String[] names = getResources().getStringArray(R.array.prayer_names);
         try {
-            Ring.start(this, Ring.KIND_ADHAN, PrayerTimes.DHUHR, names[PrayerTimes.DHUHR], 0, "");
+            int test = AdhanSounds.FAJR_ONLY.equals(PrayerTimes.cfg(this).adhanSound) ? PrayerTimes.FAJR : PrayerTimes.DHUHR;
+            Ring.start(this, Ring.KIND_ADHAN, test, names[test], 0, "");
         } catch (Throwable e) {
             Ui.toast(this, getString(R.string.adhan_test_fail));
         }

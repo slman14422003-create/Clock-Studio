@@ -20,7 +20,7 @@ public class ClockReceiver extends BroadcastReceiver {
         int id = i.getIntExtra("id", 0);
         try {
             if (Sched.ACTION_FIRE.equals(a)) {
-                fire(c, i.getStringExtra("kind"), id);
+                fire(c, i.getStringExtra("kind"), id, Sched.KIND_PRAYER.equals(i.getStringExtra("kind")) ? goAsync() : null);
             } else if (A_TIMER_PAUSE.equals(a)) {
                 Timers.pause(c, id);
             } else if (A_TIMER_RESUME.equals(a)) {
@@ -56,8 +56,11 @@ public class ClockReceiver extends BroadcastReceiver {
         }
     }
 
-    private static void fire(Context c, String kind, int id) {
-        if (kind == null) return;
+    private static void fire(Context c, String kind, int id, final PendingResult pending) {
+        if (kind == null) {
+            if (pending != null) pending.finish();
+            return;
+        }
         if (Sched.KIND_ALARM.equals(kind)) {
             Alarm a = Alarms.get(c, id);
             if (a == null || !a.enabled) return;
@@ -84,19 +87,26 @@ public class ClockReceiver extends BroadcastReceiver {
             if (b.configured && b.enabled) Notif.bedtime(c);
             Bedtime.reschedule(c);
         } else if (Sched.KIND_PRAYER.equals(kind)) {
-            PrayerTimes.Cfg pc = PrayerTimes.cfg(c);
-            boolean adhan = pc.adhan && id >= 0 && id < 10 && id != PrayerTimes.SUNRISE;
-            if (adhan) {
-                String[] names = c.getResources().getStringArray(R.array.prayer_names);
-                try {
-                    Ring.start(c, Ring.KIND_ADHAN, id, id < names.length ? names[id] : "", 0, "");
-                } catch (Throwable e) {
-                    Notif.prayer(c, id);
+            try {
+                if (id != PrayerTimes.RETRY) {
+                    PrayerTimes.Cfg pc = PrayerTimes.cfg(c);
+                    boolean adhan = pc.adhan && id >= 0 && id < 10 && id != PrayerTimes.SUNRISE;
+                    if (adhan) {
+                        String[] names = c.getResources().getStringArray(R.array.prayer_names);
+                        try {
+                            Ring.start(c, Ring.KIND_ADHAN, id, id < names.length ? names[id] : "", 0, "");
+                        } catch (Throwable e) {
+                            Notif.prayer(c, id);
+                        }
+                    } else {
+                        Notif.prayer(c, id);
+                    }
                 }
-            } else {
-                Notif.prayer(c, id);
+                PrayerTimes.scheduleNext(c);
+            } catch (Throwable t) {
+                // fall through: the background refresh below still has to run and release the broadcast
             }
-            PrayerTimes.scheduleNext(c);
+            PrayerTimes.ensureFresh(c, pending == null ? null : pending::finish);
         }
     }
 }
