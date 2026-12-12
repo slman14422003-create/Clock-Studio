@@ -25,7 +25,7 @@ import java.util.List;
 
 /** Quran index: continue reading, surahs, juz and bookmarks. The text is downloaded once and then works offline. */
 public class QuranActivity extends BaseActivity {
-    private static final int T_CONTINUE = 0, T_DOWNLOAD = 1, T_SURAH = 2, T_JUZ = 3, T_MARK = 4, T_EMPTY = 5, T_FOOT = 6, T_PAD = 7, T_HERO = 8, T_SECT = 9, T_AYAH = 10;
+    private static final int T_CONTINUE = 0, T_DOWNLOAD = 1, T_SURAH = 2, T_JUZ = 3, T_MARK = 4, T_EMPTY = 5, T_FOOT = 6, T_PAD = 7, T_HERO = 8, T_SECT = 9, T_AYAH = 10, T_PLAN = 11;
 
     private static final class Row {
         final int type;
@@ -172,6 +172,7 @@ public class QuranActivity extends BaseActivity {
                 boolean searching = !query.trim().isEmpty();
                 if (!searching) {
                     rows.add(new Row(T_HERO));
+                    rows.add(new Row(T_PLAN));
                     if (QuranData.lastPage(this) > 0) rows.add(new Row(T_CONTINUE));
                 }
                 List<QuranData.Surah> l = d.search(query);
@@ -283,6 +284,9 @@ public class QuranActivity extends BaseActivity {
                 case T_HERO:
                     v = heroCard();
                     break;
+                case T_PLAN:
+                    v = planCard();
+                    break;
                 case T_SECT:
                     v = Ui.sectionTitle(QuranActivity.this, "");
                     break;
@@ -320,6 +324,9 @@ public class QuranActivity extends BaseActivity {
                     break;
                 case T_HERO:
                     bindHero(v);
+                    break;
+                case T_PLAN:
+                    bindPlan(v);
                     break;
                 case T_SECT:
                     ((TextView) v).setText((String) r.data);
@@ -455,7 +462,7 @@ public class QuranActivity extends BaseActivity {
         TextView verse = new TextView(this);
         verse.setTypeface(face);
         verse.setTextSize(24);
-        verse.setLineSpacing(0f, 1.45f);
+        verse.setLineSpacing(0f, 1.3f);
         verse.setTextColor(Color.WHITE);
         verse.setGravity(Gravity.CENTER);
         verse.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
@@ -467,6 +474,16 @@ public class QuranActivity extends BaseActivity {
         ref.setGravity(Gravity.CENTER);
         ref.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         c.addView(ref, new LinearLayout.LayoutParams(-1, -2));
+        TextView note = new TextView(this);
+        note.setTextSize(13);
+        note.setTypeface(Ui.medium());
+        note.setTextColor(0xFFF2D58B);
+        note.setGravity(Gravity.CENTER);
+        note.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+        note.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 2));
+        note.setVisibility(View.GONE);
+        Ui.press(this, note);
+        c.addView(note, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout actions = new LinearLayout(this);
         actions.setPadding(0, Ui.dp(this, 14), 0, 0);
         TextView read = heroButton(R.string.quran_read, 0x33FFFFFF, Color.WHITE);
@@ -485,7 +502,7 @@ public class QuranActivity extends BaseActivity {
         actions2.addView(share, b);
         actions2.addView(suggest, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
         c.addView(actions2);
-        c.setTag(new TextView[]{verse, ref, read, tafsir, share, suggest});
+        c.setTag(new TextView[]{verse, ref, read, tafsir, share, suggest, cap, note});
         RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(-1, -2);
         lp.setMargins(Ui.dp(this, 16), Ui.dp(this, 2), Ui.dp(this, 16), Ui.dp(this, 12));
         c.setLayoutParams(lp);
@@ -510,58 +527,257 @@ public class QuranActivity extends BaseActivity {
     private void bindHero(View v) {
         TextView[] t = (TextView[]) v.getTag();
         final int a = d.dailyVerse();
-        t[0].setText("\uFD3F" + d.text[a] + "\uFD3E");
+        final String vt = d.text[a];
+        t[0].setTextSize(vt.length() <= 70 ? 26 : vt.length() <= 120 ? 23 : vt.length() <= 190 ? 20 : 18);
+        t[0].setText("\uFD3F" + vt + "\uFD3E");
         t[1].setText(d.surahTitle(d.surahOf[a]) + " \u00B7 " + QuranData.num(d.num[a]));
         t[2].setOnClickListener(x -> open(d.page[a], a));
         t[3].setOnClickListener(x -> openTafsir(a));
         t[4].setOnClickListener(x -> ShareCard.show(this, d.surahShort(d.surahOf[a]), QuranData.num(d.num[a]), d.text[a],
                 "\uFD3F" + d.text[a] + "\uFD3E [" + d.surahShort(d.surahOf[a]) + ": " + QuranData.num(d.num[a]) + "]"));
-        t[5].setOnClickListener(x -> suggestFlow(v));
+        t[5].setOnClickListener(x -> suggestSheet(v));
+        // Caption and note: why this verse is shown today, and one tap for another one.
+        String[] pick = d.dailyIsPicked() ? d.dailyNote() : null;
+        QuranSmart.Occ occ = QuranSmart.occasion();
+        if (pick != null) {
+            final int topic = parseTopic(pick[0]);
+            final String label = pick[1];
+            t[6].setText(R.string.quran_daily);
+            t[7].setText("\u2728 " + (Lang.isAr() ? "اخترناها لك: " : "Picked for you: ") + label + "  \u00B7  "
+                    + (Lang.isAr() ? "اضغط لآية أخرى" : "tap for another"));
+            t[7].setVisibility(View.VISIBLE);
+            t[7].setOnClickListener(x -> {
+                if (topic == -3) runSmart(v);
+                else runSuggest(v, topic, topic >= 0 ? null : label);
+            });
+        } else if (occ != null) {
+            t[6].setText(occ.title());
+            t[7].setText("\u2728 " + occ.note());
+            t[7].setVisibility(View.VISIBLE);
+            t[7].setOnClickListener(x -> runSmart(v));
+        } else {
+            t[6].setText(R.string.quran_daily);
+            t[7].setVisibility(View.GONE);
+            t[7].setOnClickListener(null);
+        }
     }
 
-    /** "Suggest a verse": the person picks what they need, or writes how they feel, and a verse about it becomes the verse of the day. */
-    private void suggestFlow(final View hero) {
+    private static int parseTopic(String s) {
+        try {
+            return Integer.parseInt(s);
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private TextView sheetButton(CharSequence label, boolean primary, View.OnClickListener click) {
+        TextView b = new TextView(this);
+        b.setText(label);
+        b.setTextSize(15);
+        b.setTypeface(Ui.medium());
+        b.setGravity(Gravity.CENTER);
+        b.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+        b.setMaxLines(2);
+        b.setTextColor(Ui.color(this, primary ? R.color.on_accent : R.color.text_primary));
+        b.setBackground(Ui.rect(Ui.color(this, primary ? R.color.accent : R.color.neutral_soft), Ui.dpf(this, 16)));
+        b.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
+        Ui.press(this, b);
+        b.setOnClickListener(click);
+        return b;
+    }
+
+    /** "Suggest a verse": one sheet with a smart pick for now, every topic as a button and a box to write how you feel. */
+    private void suggestSheet(final View hero) {
         if (d == null) return;
-        final int n = QuranSmart.TOPICS.length;
-        CharSequence[] items = new CharSequence[n + 1];
-        for (int i = 0; i < n; i++) items[i] = QuranSmart.TOPICS[i].label();
-        items[n] = getString(R.string.quran_suggest_write);
-        new Dlg(this).setTitle(R.string.quran_suggest_title).setItems(items, (dlg, w) -> {
-            if (w < n) runSuggest(hero, w, null);
-            else askFeeling(hero);
-        }).show();
-    }
+        final android.app.Dialog[] dlg = new android.app.Dialog[1];
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 10));
+        sv.addView(col, new android.view.ViewGroup.LayoutParams(-1, -2));
 
-    private void askFeeling(final View hero) {
-        final android.widget.EditText in = new android.widget.EditText(this);
+        TextView title = Ui.text(this, getString(R.string.quran_suggest_title), 20, R.color.text_primary);
+        title.setTypeface(Ui.medium());
+        title.setGravity(Gravity.CENTER);
+        col.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        QuranSmart.Occ occ = QuranSmart.occasion();
+        String smartLabel = "\u2728 " + (occ != null ? occ.title() : Lang.isAr() ? "اختر لي ما يناسب وقتي" : "Choose one for this time of day");
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 50));
+        sp.topMargin = Ui.dp(this, 14);
+        col.addView(sheetButton(smartLabel, true, x -> {
+            dlg[0].dismiss();
+            runSmart(hero);
+        }), sp);
+
+        final int n = QuranSmart.TOPICS.length;
+        for (int i = 0; i < n; i += 2) {
+            LinearLayout row = new LinearLayout(this);
+            for (int k = 0; k < 2; k++) {
+                final int idx = i + k;
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 56), 1f);
+                lp.setMarginEnd(k == 0 ? Ui.dp(this, 8) : 0);
+                if (idx < n) {
+                    QuranSmart.Topic tp = QuranSmart.TOPICS[idx];
+                    row.addView(sheetButton(tp.icon + " " + tp.label(), false, x -> {
+                        dlg[0].dismiss();
+                        runSuggest(hero, idx, null);
+                    }), lp);
+                } else {
+                    row.addView(new View(this), lp);
+                }
+            }
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
+            rl.topMargin = Ui.dp(this, 8);
+            col.addView(row, rl);
+        }
+
+        TextView or = Ui.text(this, getString(R.string.quran_suggest_write), 14, R.color.text_secondary);
+        or.setTypeface(Ui.medium());
+        or.setPadding(Ui.dp(this, 4), Ui.dp(this, 18), 0, Ui.dp(this, 4));
+        col.addView(or, new LinearLayout.LayoutParams(-1, -2));
+        final EditText in = new EditText(this);
         in.setHint(R.string.quran_suggest_hint);
         in.setTextColor(Ui.color(this, R.color.text_primary));
         in.setHintTextColor(Ui.color(this, R.color.text_secondary));
         in.setMaxLines(3);
-        android.widget.FrameLayout box = new android.widget.FrameLayout(this);
-        box.setPadding(Ui.dp(this, 22), Ui.dp(this, 8), Ui.dp(this, 22), Ui.dp(this, 4));
-        box.addView(in, new android.widget.FrameLayout.LayoutParams(-1, -2));
-        new Dlg(this).setTitle(R.string.quran_suggest_write).setView(box)
-                .setPositiveButton(R.string.quran_suggest, (dlg, w) -> runSuggest(hero, -1, in.getText().toString()))
-                .setNegativeButton(R.string.cancel, null).show();
+        in.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        in.setBackground(Ui.rect(Ui.color(this, R.color.neutral_soft), Ui.dpf(this, 14)));
+        in.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+        col.addView(in, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 48));
+        gp.topMargin = Ui.dp(this, 10);
+        col.addView(sheetButton(getString(R.string.quran_suggest), false, x -> {
+            String free = in.getText().toString();
+            if (free.trim().isEmpty()) return;
+            dlg[0].dismiss();
+            runSuggest(hero, -1, free);
+        }), gp);
+        dlg[0] = new Dlg(this).setView(sv).create();
+        dlg[0].show();
+    }
+
+    private void applySuggestion(final View hero, QuranSmart.Res r) {
+        d.setDailyVerse(this, r.ayah, r.topic, r.label);
+        bindHero(hero);
+        TextView[] t = (TextView[]) hero.getTag();
+        t[0].setAlpha(0f);
+        t[0].animate().alpha(1f).setDuration(Anim.D_MED).start();
+        Ui.toast(this, getString(R.string.quran_suggest_topic, r.label));
+    }
+
+    private void runSmart(final View hero) {
+        if (d == null) return;
+        QuranSmart.Res r = QuranSmart.smart(this, d);
+        if (r == null) {
+            Ui.toast(this, getString(R.string.quran_suggest_none));
+            return;
+        }
+        applySuggestion(hero, r);
     }
 
     private void runSuggest(final View hero, int topic, String free) {
         if (d == null || (topic < 0 && (free == null || free.trim().isEmpty()))) return;
         Ui.toast(this, getString(R.string.quran_suggest_busy));
-        QuranSmart.pick(this, d, topic, free, (ayah, label) -> {
+        QuranSmart.pick(this, d, topic, free, r -> {
             if (isFinishing() || isDestroyed()) return;
-            if (ayah < 0) {
+            if (r == null) {
                 Ui.toast(this, getString(R.string.quran_suggest_none));
                 return;
             }
-            d.setDailyVerse(this, ayah);
-            bindHero(hero);
-            TextView[] t = (TextView[]) hero.getTag();
-            t[0].setAlpha(0f);
-            t[0].animate().alpha(1f).setDuration(Anim.D_MED).start();
-            Ui.toast(this, getString(R.string.quran_suggest_topic, label));
+            applySuggestion(hero, r);
         });
+    }
+
+    // ------------------------------------------------------------------ khatma plan
+
+    private View planCard() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(Glass.card(this, 18));
+        c.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 16));
+        TextView title = Ui.text(this, "", 17, R.color.text_primary);
+        title.setTypeface(Ui.medium());
+        TextView sub = Ui.text(this, "", 14, R.color.text_secondary);
+        sub.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 10));
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.color(this, R.color.accent)));
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, Ui.dp(this, 12), 0, 0);
+        TextView main = sheetButton("", true, null);
+        TextView other = sheetButton("", false, null);
+        LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1.5f);
+        a.setMarginEnd(Ui.dp(this, 8));
+        row.addView(main, a);
+        row.addView(other, new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1f));
+        c.addView(title);
+        c.addView(sub);
+        c.addView(bar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 6)));
+        c.addView(row);
+        c.setTag(new View[]{title, sub, bar, main, other});
+        RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(-1, -2);
+        lp.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
+        c.setLayoutParams(lp);
+        return c;
+    }
+
+    private void bindPlan(View v) {
+        View[] t = (View[]) v.getTag();
+        TextView title = (TextView) t[0], sub = (TextView) t[1], main = (TextView) t[3], other = (TextView) t[4];
+        android.widget.ProgressBar bar = (android.widget.ProgressBar) t[2];
+        boolean ar = Lang.isAr();
+        if (!QuranPlan.active(this)) {
+            title.setText(ar ? "ابدأ ختمة" : "Start a khatma");
+            sub.setText(ar ? "اختر المدة ونوزّع لك ورداً يومياً من المصحف" : "Pick a duration and get a daily portion of the Mushaf");
+            bar.setVisibility(View.GONE);
+            main.setText(ar ? "ابدأ الآن" : "Start");
+            main.setOnClickListener(x -> choosePlan());
+            other.setVisibility(View.GONE);
+            return;
+        }
+        int days = QuranPlan.days(this), day = QuranPlan.dayNo(this);
+        int[] r = QuranPlan.today(this);
+        int pct = QuranPlan.todayPercent(this);
+        bar.setVisibility(View.VISIBLE);
+        bar.setProgress(pct);
+        other.setVisibility(View.VISIBLE);
+        other.setText(ar ? "تغيير" : "Change");
+        other.setOnClickListener(x -> new Dlg(this).setItems(new CharSequence[]{
+                ar ? "تغيير المدة" : "Change duration", ar ? "إيقاف الختمة" : "Stop the plan"}, (dlg, w) -> {
+            if (w == 0) choosePlan();
+            else {
+                QuranPlan.stop(this);
+                rebuild();
+            }
+        }).show());
+        if (day > days) {
+            title.setText(ar ? "ختمتي \u00B7 انتهت المدة" : "My khatma \u00B7 time is up");
+            sub.setText(ar ? "تابع من آخر موضع وصلت إليه" : "Continue from where you stopped");
+        } else {
+            title.setText((ar ? "ختمتي \u00B7 اليوم " : "My khatma \u00B7 day ") + QuranData.num(day) + (ar ? " من " : " of ") + QuranData.num(days));
+            sub.setText((ar ? "ورد اليوم: صفحة " : "Today: page ") + QuranData.num(r[0]) + (ar ? " إلى " : " to ") + QuranData.num(r[1])
+                    + (pct >= 100 ? (ar ? "  \u2713 أتممته" : "  \u2713 done") : ""));
+        }
+        main.setText(pct >= 100 ? (ar ? "تابع القراءة" : "Keep reading") : (ar ? "اقرأ ورد اليوم" : "Read today's portion"));
+        final int p = QuranData.lastPage(this);
+        final int target = p >= r[0] && p <= r[1] ? p : r[0];
+        main.setOnClickListener(x -> open(pct >= 100 ? Math.max(1, p) : target, -1));
+    }
+
+    private void choosePlan() {
+        final boolean ar = Lang.isAr();
+        CharSequence[] items = new CharSequence[QuranPlan.CHOICES.length];
+        for (int i = 0; i < items.length; i++) {
+            int dd = QuranPlan.CHOICES[i];
+            int per = (QuranData.PAGES + dd - 1) / dd;
+            items[i] = QuranData.num(dd) + (ar ? " يوماً \u00B7 " : " days \u00B7 ") + QuranData.num(per) + (ar ? " صفحة يومياً" : " pages a day");
+        }
+        new Dlg(this).setTitle(ar ? "مدة الختمة" : "Khatma duration").setItems(items, (dlg, w) -> {
+            QuranPlan.start(this, QuranPlan.CHOICES[w]);
+            rebuild();
+        }).show();
     }
 
     private void openTafsir(int ayah) {

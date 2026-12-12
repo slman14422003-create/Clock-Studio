@@ -559,14 +559,14 @@ public class QuranReaderActivity extends BaseActivity {
     private void chooseSurah() {
         String[] labels = new String[QuranData.SURAHS];
         for (int i = 1; i <= QuranData.SURAHS; i++) labels[i - 1] = QuranData.num(i) + " \u00B7 " + d.surahShort(i);
-        int cur = curPos < 0 ? 0 : d.surahOf[d.pageFirst[curPos + 1]] - 1;
+        int cur = curPos < 0 ? 0 : d.surahOf[d.pageFirst[Math.max(0, curPos) + 1]] - 1;
         Dlg.choose(this, R.string.quran_goto_surah, labels, cur, i -> jumpToPage(d.surahs[i + 1].page));
     }
 
     private void chooseJuz() {
         String[] labels = new String[30];
         for (int i = 1; i <= 30; i++) labels[i - 1] = getString(R.string.quran_juz_n, QuranData.num(i));
-        int cur = curPos < 0 ? 0 : d.juz[d.pageFirst[curPos + 1]] - 1;
+        int cur = curPos < 0 ? 0 : d.juz[d.pageFirst[Math.max(0, curPos) + 1]] - 1;
         Dlg.choose(this, R.string.quran_goto_juz, labels, cur, i -> jumpToPage(d.juzPage[i + 1]));
     }
 
@@ -991,7 +991,7 @@ public class QuranReaderActivity extends BaseActivity {
         } else if (player.canResume()) {
             player.resume();
         } else {
-            int from = selected >= 0 ? selected : d.pageFirst[curPos + 1];
+            int from = selected >= 0 ? selected : d.pageFirst[Math.max(0, curPos) + 1];
             player.play(this, d, QuranAudio.current(this), from);
         }
     }

@@ -292,9 +292,9 @@ final class QuranData {
         return sp > 0 && norm(x.name.substring(0, sp)).startsWith("سور") ? x.name.substring(sp + 1) : x.name;
     }
 
-    /** Global index of the verse of the day: a verse picked with "suggest a verse" today, otherwise a stable pick for the whole day. */
+    /** Global index of the verse of the day: a verse picked with "suggest a verse" today, otherwise the verse of a special day (Friday, Ramadan...), otherwise a stable pick for the whole day. */
     int dailyVerse() {
-        long day = System.currentTimeMillis() / 86400000L;
+        long day = QuranSmart.today();
         Context c = appCtx;
         if (c != null) {
             try {
@@ -306,6 +306,8 @@ final class QuranData {
             } catch (Exception ignored) {
             }
         }
+        int occ = QuranSmart.occasionVerse(this);
+        if (occ >= 0 && occ < AYAHS) return occ;
         int i = (int) Math.floorMod(day * 2654435761L, (long) AYAHS);
         for (int k = 0; k < 400; k++) {
             int j = (i + k) % AYAHS;
@@ -314,11 +316,40 @@ final class QuranData {
         return i;
     }
 
+    /** True when today's verse was chosen by the person with "suggest a verse". */
+    boolean dailyIsPicked() {
+        Context c = appCtx;
+        if (c == null) return false;
+        String s = Store.raw(c, "quran_daily_pick");
+        return s != null && s.startsWith(QuranSmart.today() + ":");
+    }
+
+    /** {topic, label} of today's suggestion made with "suggest a verse", or null. */
+    String[] dailyNote() {
+        Context c = appCtx;
+        if (c == null) return null;
+        try {
+            String s = Store.raw(c, "quran_daily_note");
+            if (s == null || s.isEmpty()) return null;
+            String[] p = s.split("\n", 3);
+            if (p.length < 3 || !p[0].equals(String.valueOf(QuranSmart.today()))) return null;
+            return new String[]{p[1], p[2]};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** Makes the given verse today's verse of the day and refreshes the widgets. */
     void setDailyVerse(Context c, int ayah) {
+        setDailyVerse(c, ayah, -1, null);
+    }
+
+    /** Same, remembering which topic it was chosen for so the screen can say why and offer another one. */
+    void setDailyVerse(Context c, int ayah, int topic, String label) {
         final Context app = c.getApplicationContext();
-        long day = System.currentTimeMillis() / 86400000L;
+        long day = QuranSmart.today();
         Store.putRaw(app, "quran_daily_pick", day + ":" + ayah);
+        Store.putRaw(app, "quran_daily_note", label == null || label.isEmpty() ? "" : day + "\n" + topic + "\n" + label);
         try {
             WBase.refresh(app, WidgetQuran.class);
             WBase.refresh(app, WidgetQuranL.class);

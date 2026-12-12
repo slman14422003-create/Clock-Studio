@@ -50,7 +50,8 @@ final class ShareCard {
     private ShareCard() {
     }
 
-    static final int W = 1080, H = 1920;
+    static int W = 1080, H = 1920;
+    private static float SIZE_K = 1f;
     private static final int BG0 = 0, BG1 = 1, GLOW = 2, ORN = 3, TXT = 4, SUB = 5, LIGHT = 6;
 
     private static int[] dark(int a, int b, int c, int d) {
@@ -89,8 +90,63 @@ final class ShareCard {
         return THEMES.length;
     }
 
+    private static final int BASE_TPL = 8;
+    private static final String[][] NEW_TPL = {
+            {"ليل ونجوم", "Starry night"}, {"أمواج", "Waves"}, {"شبكة هندسية", "Geometric"},
+            {"بطاقة ورقية", "Paper card"}, {"شريط", "Bands"}, {"دائرة", "Circle"}
+    };
+
     static int templateCount() {
-        return TPL_LABELS.length;
+        return BASE_TPL + NEW_TPL.length;
+    }
+
+    static String tplLabel(Activity a, int i) {
+        if (i < BASE_TPL) return a.getString(TPL_LABELS[i]);
+        return NEW_TPL[i - BASE_TPL][Lang.isAr() ? 0 : 1];
+    }
+
+    /** Templates drawn with fixed positions only fit the tall status size. */
+    static boolean fits(int tpl, int aspect) {
+        if (aspect == 0) return true;
+        return tpl != 3 && tpl != 4 && tpl != 5 && tpl != 6;
+    }
+
+    /** What the person chose besides template and colour. */
+    static final class Opt {
+        final int aspect, bg, size, color;
+        final boolean brackets;
+
+        Opt(int aspect, int bg, int size, int color, boolean brackets) {
+            this.aspect = aspect;
+            this.bg = bg;
+            this.size = size;
+            this.color = color;
+            this.brackets = brackets;
+        }
+
+        static final Opt DEFAULT = new Opt(0, 0, 1, 0, false);
+    }
+
+    private static int ri(Activity a, String k, int def) {
+        try {
+            String v = Store.raw(a, k);
+            return v == null || v.isEmpty() ? def : Integer.parseInt(v);
+        } catch (Exception e) {
+            return def;
+        }
+    }
+
+    private static Opt loadOpt(Activity a) {
+        return new Opt(Math.max(0, Math.min(2, ri(a, "share_aspect", 0))), Math.max(0, Math.min(4, ri(a, "share_bg", 0))),
+                Math.max(0, Math.min(2, ri(a, "share_size", 1))), Math.max(0, Math.min(3, ri(a, "share_color", 0))), ri(a, "share_br", 0) == 1);
+    }
+
+    private static void saveOpt(Activity a, Opt o) {
+        Store.putRaw(a, "share_aspect", String.valueOf(o.aspect));
+        Store.putRaw(a, "share_bg", String.valueOf(o.bg));
+        Store.putRaw(a, "share_size", String.valueOf(o.size));
+        Store.putRaw(a, "share_color", String.valueOf(o.color));
+        Store.putRaw(a, "share_br", o.brackets ? "1" : "0");
     }
 
     static int themeColor(int t) {
@@ -192,15 +248,40 @@ final class ShareCard {
         }
     }
 
-    private static void background(Canvas cv, int[] t) {
+    private static void background(Canvas cv, int[] t, int style) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        if (style == 1) {
+            cv.drawColor(t[BG0]);
+            p.setShader(new RadialGradient(W / 2f, H * 0.4f, Math.max(W, H) * 0.8f, glow(t, 0x40), glow(t, 0), Shader.TileMode.CLAMP));
+            cv.drawRect(0, 0, W, H, p);
+            return;
+        }
         p.setShader(new LinearGradient(0, 0, W, H, new int[]{t[BG0], t[BG1], t[BG0]}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
         cv.drawRect(0, 0, W, H, p);
         int ga = t[LIGHT] == 1 ? 0x55 : 0x66;
+        if (style == 2) {
+            float m = Math.max(W, H);
+            int[] cols = {glow(t, 0x90), orn(t, 0x70), glow(t, 0x60), orn(t, 0x50)};
+            float[][] pos = {{0.15f, 0.12f}, {0.9f, 0.35f}, {0.2f, 0.7f}, {0.85f, 0.92f}};
+            for (int i = 0; i < 4; i++) {
+                p.setShader(new RadialGradient(W * pos[i][0], H * pos[i][1], m * 0.5f, cols[i], cols[i] & 0xFFFFFF, Shader.TileMode.CLAMP));
+                cv.drawRect(0, 0, W, H, p);
+            }
+            return;
+        }
         p.setShader(new RadialGradient(W * 0.85f, H * 0.12f, 620f, glow(t, ga), glow(t, 0), Shader.TileMode.CLAMP));
         cv.drawRect(0, 0, W, H, p);
         p.setShader(new RadialGradient(W * 0.1f, H * 0.9f, 700f, orn(t, 0x40), orn(t, 0), Shader.TileMode.CLAMP));
         cv.drawRect(0, 0, W, H, p);
+        if (style == 3) {
+            Paint d = fill(orn(t, 0x26));
+            for (float y = 40f; y < H; y += 54f) {
+                for (float x = ((int) (y / 54f)) % 2 == 0 ? 40f : 67f; x < W; x += 54f) cv.drawCircle(x, y, 3.2f, d);
+            }
+        } else if (style == 4) {
+            Paint l = line(orn(t, 0x1C), 3f);
+            for (float k = -H; k < W; k += 64f) cv.drawLine(k, 0f, k + H, H, l);
+        }
     }
 
     private static TextPaint textPaint(Typeface face, int[] t) {
@@ -238,7 +319,7 @@ final class ShareCard {
         float maxText = maxH - b.header - b.footer;
         TextPaint tp = textPaint(face, t);
         StaticLayout lay = null;
-        for (float size = 78f; size >= 30f; size -= 2f) {
+        for (float size = 78f * SIZE_K; size >= 30f; size -= 2f) {
             tp.setTextSize(size);
             lay = build(text, tp, (int) textW, Integer.MAX_VALUE);
             if (lay.getHeight() <= maxText) break;
@@ -291,7 +372,7 @@ final class ShareCard {
     private static void tplGlass(Canvas cv, int[] t, Typeface face, String surah, String ayahNo, String text) {
         float margin = 78f, pad = 70f;
         float cardW = W - margin * 2f;
-        Block b = layout(text, face, t, cardW - pad * 2f, H - 520f, true);
+        Block b = layout(text, face, t, cardW - pad * 2f, H - (H > 1500 ? 520f : 230f), true);
         float cardH = b.total + 40f;
         float top = (H - cardH) / 2f;
         RectF card = new RectF(margin, top, margin + cardW, top + cardH);
@@ -353,7 +434,8 @@ final class ShareCard {
         cornerOrn(cv, t, W - 84f, H - 84f, -1f, -1f, 150f);
         medallion(cv, t, W / 2f, 54f, 66f);
         medallion(cv, t, W / 2f, H - 54f, 66f);
-        RectF area = new RectF(170f, 260f, W - 170f, H - 260f);
+        float vi = H > 1500 ? 260f : 190f;
+        RectF area = new RectF(170f, vi, W - 170f, H - vi);
         centered(cv, layout(text, face, t, area.width(), area.height(), true), t, face, surah, ayahNo, area, true);
     }
 
@@ -372,7 +454,7 @@ final class ShareCard {
 
     private static void tplStar(Canvas cv, int[] t, Typeface face, String surah, String ayahNo, String text) {
         starPattern(cv, t, 190f);
-        Block b = layout(text, face, t, W - 200f - 110f, H - 700f, true);
+        Block b = layout(text, face, t, W - 200f - 110f, H - (H > 1500 ? 700f : 250f), true);
         float cardH = b.total + 90f;
         RectF card = new RectF(100f, (H - cardH) / 2f, W - 100f, (H + cardH) / 2f);
         cv.drawRoundRect(card, 56f, 56f, fill((t[LIGHT] == 1 ? 0xEE : 0xE4) << 24 | (t[BG0] & 0xFFFFFF)));
@@ -587,48 +669,173 @@ final class ShareCard {
     private static void tplMinimal(Canvas cv, int[] t, Typeface face, String surah, String ayahNo, String text) {
         float[] rs = {420f, 580f, 740f};
         for (float r : rs) cv.drawCircle(W / 2f, H / 2f, r, line(orn(t, 0x22), 2f));
+        final float dy = H > 1500 ? 230f : 140f;
         for (int i = 0; i < 2; i++) {
-            float y = i == 0 ? 230f : H - 230f;
+            float y = i == 0 ? dy : H - dy;
             Paint p = line(0, 3f);
             p.setShader(new LinearGradient(120f, 0, W - 120f, 0, new int[]{orn(t, 0), orn(t, 0xB0), orn(t, 0)}, null, Shader.TileMode.CLAMP));
             cv.drawLine(120f, y, W - 120f, y, p);
             cv.drawCircle(W / 2f, y, 44f, fill(t[BG0]));
             cv.drawPath(star(W / 2f, y, 36f, 20f, 8, 0f), line(orn(t, 0xF0), 4f));
         }
-        RectF area = new RectF(110f, 330f, W - 110f, H - 330f);
+        RectF area = new RectF(110f, dy + 100f, W - 110f, H - dy - 100f);
+        centered(cv, layout(text, face, t, area.width(), area.height(), false), t, face, surah, ayahNo, area, false);
+    }
+
+    private static void tplNight(Canvas cv, int[] t, Typeface face, String surah, String ayahNo, String text) {
+        scatter(cv, t, 41L, 80, 20f, H - 20f);
+        crescent(cv, fill(orn(t, 0xF0)), W * 0.8f, H * 0.1f + 60f, H > 1500 ? 70f : 52f);
+        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        g.setShader(new LinearGradient(0, H * 0.7f, 0, H, glow(t, 0), glow(t, 0x55), Shader.TileMode.CLAMP));
+        cv.drawRect(0, H * 0.7f, W, H, g);
+        RectF area = new RectF(110f, H * 0.2f, W - 110f, H * 0.82f);
+        centered(cv, layout(text, face, t, area.width(), area.height(), true), t, face, surah, ayahNo, area, true);
+    }
+
+    private static void tplWaves(Canvas cv, int[] t, Typeface face, String surah, String ayahNo, String text) {
+        for (int i = 0; i < 4; i++) {
+            Path p = new Path();
+            float base = H * (0.76f + i * 0.06f), amp = 24f + i * 8f;
+            p.moveTo(0f, H);
+            p.lineTo(0f, base);
+            for (float x = 0f; x <= W; x += 20f) {
+                p.lineTo(x, base + (float) Math.sin(x / W * Math.PI * (2.4 + i * 0.7) + i * 1.3) * amp);
+            }
+            p.lineTo(W, H);
+            p.close();
+            cv.drawPath(p, fill(orn(t, 0x22 + i * 0x16)));
+        }
+        RectF area = new RectF(110f, H * 0.1f, W - 110f, H * 0.74f);
+        centered(cv, layout(text, face, t, area.width(), area.height(), true), t, face, surah, ayahNo, area, true);
+    }
+
+    private static void tplGeo(Canvas cv, int[] t, Typeface face, String surah, String ayahNo, String text) {
+        starPattern(cv, t, 150f);
+        Paint v = new Paint(Paint.ANTI_ALIAS_FLAG);
+        int c = t[BG0] & 0xFFFFFF;
+        v.setShader(new RadialGradient(W / 2f, H / 2f, Math.max(W, H) * 0.62f, new int[]{c, (0xD8 << 24) | c, (0xF4 << 24) | c},
+                new float[]{0.3f, 0.75f, 1f}, Shader.TileMode.CLAMP));
+        cv.drawRect(0, 0, W, H, v);
+        float dy = H > 1500 ? 250f : 130f;
+        divider(cv, t, W / 2f, dy, W * 0.3f);
+        divider(cv, t, W / 2f, H - dy, W * 0.3f);
+        RectF area = new RectF(110f, dy + 60f, W - 110f, H - dy - 60f);
+        centered(cv, layout(text, face, t, area.width(), area.height(), true), t, face, surah, ayahNo, area, true);
+    }
+
+    private static void tplPaper(Canvas cv, int[] t, Typeface face, String surah, String ayahNo, String text) {
+        int[] pt = t.clone();
+        pt[TXT] = 0xFF2E2112;
+        pt[SUB] = 0xFF8A6A2F;
+        pt[LIGHT] = 1;
+        pt[ORN] = 0xFF9A6B1F;
+        pt[BG0] = 0xFFFBF3E2;
+        float m = 76f;
+        Block b = layout(text, face, pt, W - m * 2f - 110f, H - (H > 1500 ? 420f : 250f), true);
+        float ch = b.total + 90f;
+        RectF card = new RectF(m, (H - ch) / 2f, W - m, (H + ch) / 2f);
+        Paint sh = fill(0xFFFBF3E2);
+        sh.setShadowLayer(46f, 0f, 20f, 0x77000000);
+        cv.drawRoundRect(card, 30f, 30f, sh);
+        cv.drawRoundRect(card, 30f, 30f, fill(0xFFFBF3E2));
+        RectF in = new RectF(card);
+        in.inset(22f, 22f);
+        cv.drawRoundRect(in, 18f, 18f, line(orn(pt, 0xA0), 3f));
+        cv.drawRoundRect(new RectF(in.left + 10f, in.top + 10f, in.right - 10f, in.bottom - 10f), 12f, 12f, line(orn(pt, 0x50), 1.5f));
+        RectF area = new RectF(card.left + 55f, card.top, card.right - 55f, card.bottom);
+        drawBlock(cv, b, pt, face, surah, ayahNo, area, card.top + 36f, true);
+    }
+
+    private static void tplBands(Canvas cv, int[] t, Typeface face, String surah, String ayahNo, String text) {
+        float bh = H * 0.035f;
+        cv.drawRect(0, 0, W, bh, fill(orn(t, 0xFF)));
+        cv.drawRect(0, H - bh, W, H, fill(orn(t, 0xFF)));
+        cv.drawRect(0, bh + 14f, W, bh + 20f, fill(orn(t, 0x90)));
+        cv.drawRect(0, H - bh - 20f, W, H - bh - 14f, fill(orn(t, 0x90)));
+        TextPaint q = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        q.setTypeface(face);
+        q.setColor(orn(t, 0x1E));
+        q.setTextSize(H > 1500 ? 520f : 380f);
+        cv.drawText("\uFD3F", 40f, H * 0.3f, q);
+        cv.drawText("\uFD3E", W - 40f - q.measureText("\uFD3E"), H * 0.8f, q);
+        RectF area = new RectF(120f, bh + 120f, W - 120f, H - bh - 120f);
+        centered(cv, layout(text, face, t, area.width(), area.height(), true), t, face, surah, ayahNo, area, true);
+    }
+
+    private static void tplCircle(Canvas cv, int[] t, Typeface face, String surah, String ayahNo, String text) {
+        float r = Math.min(W, H) * 0.46f, cx = W / 2f, cy = H / 2f;
+        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        g.setShader(new RadialGradient(cx, cy, r * 1.5f, glow(t, 0x70), glow(t, 0), Shader.TileMode.CLAMP));
+        cv.drawCircle(cx, cy, r * 1.5f, g);
+        cv.drawCircle(cx, cy, r, fill(orn(t, 0x16)));
+        cv.drawCircle(cx, cy, r, line(orn(t, 0xA0), 4f));
+        cv.drawCircle(cx, cy, r * 1.07f, line(orn(t, 0x50), 2f));
+        cv.drawCircle(cx, cy, r * 1.14f, line(orn(t, 0x28), 2f));
+        RectF area = new RectF(cx - r * 0.82f, cy - r * 0.76f, cx + r * 0.82f, cy + r * 0.76f);
         centered(cv, layout(text, face, t, area.width(), area.height(), false), t, face, surah, ayahNo, area, false);
     }
 
     static Bitmap render(String surah, String ayahNo, String text, int theme, int tpl, Typeface face, float scale) {
-        int[] t = THEMES[Math.floorMod(theme, THEMES.length)];
+        return render(surah, ayahNo, text, theme, tpl, face, scale, Opt.DEFAULT);
+    }
+
+    static synchronized Bitmap render(String surah, String ayahNo, String text, int theme, int tpl, Typeface face, float scale, Opt o) {
+        int[] t = THEMES[Math.floorMod(theme, THEMES.length)].clone();
+        if (o.color == 1) t[TXT] = 0xFFFFFFFF;
+        else if (o.color == 2) t[TXT] = 0xFFF2D58B;
+        else if (o.color == 3) t[TXT] = 0xFF1B1B1B;
+        W = 1080;
+        H = o.aspect == 1 ? 1350 : o.aspect == 2 ? 1080 : 1920;
+        SIZE_K = o.size == 0 ? 0.86f : o.size == 2 ? 1.14f : 1f;
+        int k = Math.floorMod(tpl, templateCount());
+        if (!fits(k, o.aspect)) k = 0;
+        String body = o.brackets ? "\uFD3F" + text + "\uFD3E" : text;
         Bitmap bm = Bitmap.createBitmap(Math.round(W * scale), Math.round(H * scale), Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(bm);
         cv.scale(scale, scale);
-        background(cv, t);
-        switch (Math.floorMod(tpl, TPL_LABELS.length)) {
+        background(cv, t, o.bg);
+        switch (k) {
             case 1:
-                tplFrame(cv, t, face, surah, ayahNo, text);
+                tplFrame(cv, t, face, surah, ayahNo, body);
                 break;
             case 2:
-                tplStar(cv, t, face, surah, ayahNo, text);
+                tplStar(cv, t, face, surah, ayahNo, body);
                 break;
             case 3:
-                tplMosque(cv, t, face, surah, ayahNo, text);
+                tplMosque(cv, t, face, surah, ayahNo, body);
                 break;
             case 4:
-                tplFloral(cv, t, face, surah, ayahNo, text);
+                tplFloral(cv, t, face, surah, ayahNo, body);
                 break;
             case 5:
-                tplArch(cv, t, face, surah, ayahNo, text);
+                tplArch(cv, t, face, surah, ayahNo, body);
                 break;
             case 6:
-                tplLantern(cv, t, face, surah, ayahNo, text);
+                tplLantern(cv, t, face, surah, ayahNo, body);
                 break;
             case 7:
-                tplMinimal(cv, t, face, surah, ayahNo, text);
+                tplMinimal(cv, t, face, surah, ayahNo, body);
+                break;
+            case 8:
+                tplNight(cv, t, face, surah, ayahNo, body);
+                break;
+            case 9:
+                tplWaves(cv, t, face, surah, ayahNo, body);
+                break;
+            case 10:
+                tplGeo(cv, t, face, surah, ayahNo, body);
+                break;
+            case 11:
+                tplPaper(cv, t, face, surah, ayahNo, body);
+                break;
+            case 12:
+                tplBands(cv, t, face, surah, ayahNo, body);
+                break;
+            case 13:
+                tplCircle(cv, t, face, surah, ayahNo, body);
                 break;
             default:
-                tplGlass(cv, t, face, surah, ayahNo, text);
+                tplGlass(cv, t, face, surah, ayahNo, body);
                 break;
         }
         return bm;
@@ -693,28 +900,45 @@ final class ShareCard {
     }
 
     static void sendImage(Activity a, Uri uri, boolean whatsapp) {
+        if (whatsapp) {
+            if (!installed(a, "com.whatsapp") && !installed(a, "com.whatsapp.w4b")) Ui.toast(a, a.getString(R.string.card_no_whatsapp));
+            sendTo(a, uri, "com.whatsapp", "com.whatsapp.w4b");
+        } else {
+            sendTo(a, uri);
+        }
+    }
+
+    /** Sends the image to the first of the given apps that is installed, or to the system share sheet when none is. */
+    static void sendTo(Activity a, Uri uri, String... pkgs) {
         Intent i = new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         i.setClipData(ClipData.newRawUri("", uri));
-        if (whatsapp) {
-            String pkg = installed(a, "com.whatsapp") ? "com.whatsapp" : installed(a, "com.whatsapp.w4b") ? "com.whatsapp.w4b" : null;
-            if (pkg != null) {
-                i.setPackage(pkg);
-                try {
-                    a.startActivity(i);
-                    return;
-                } catch (RuntimeException ignored) {
-                    i.setPackage(null);
-                }
-            } else {
-                Ui.toast(a, a.getString(R.string.card_no_whatsapp));
+        for (String pkg : pkgs) {
+            i.setPackage(pkg);
+            try {
+                a.startActivity(i);
+                return;
+            } catch (RuntimeException ignored) {
             }
         }
+        if (pkgs.length > 0) Ui.toast(a, Lang.isAr() ? "التطبيق غير مثبّت، اختر تطبيقاً آخر" : "That app is not installed, pick another one");
+        i.setPackage(null);
         a.startActivity(Intent.createChooser(i, a.getString(R.string.quran_share)));
     }
 
-    private static TextView label(Activity a, int res) {
-        TextView l = Ui.text(a, a.getString(res), 13, R.color.text_secondary);
+    /** Opens the system wallpaper chooser with the card. */
+    static void setWallpaper(Activity a, Uri uri) {
+        Intent i = new Intent(Intent.ACTION_ATTACH_DATA).setDataAndType(uri, "image/png").putExtra("mimeType", "image/png")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            a.startActivity(Intent.createChooser(i, Lang.isAr() ? "ضبط كخلفية" : "Set as wallpaper"));
+        } catch (RuntimeException e) {
+            Ui.toast(a, a.getString(R.string.card_failed));
+        }
+    }
+
+    private static TextView label(Activity a, CharSequence text) {
+        TextView l = Ui.text(a, text, 13, R.color.text_secondary);
         l.setTypeface(Ui.medium());
         l.setPaddingRelative(Ui.dp(a, 4), Ui.dp(a, 12), 0, Ui.dp(a, 6));
         return l;
@@ -728,6 +952,39 @@ final class ShareCard {
         return hs;
     }
 
+    private static void styleChip(Activity a, TextView c, boolean on) {
+        c.setBackground(Ui.rect(Ui.color(a, on ? R.color.accent : R.color.neutral_soft), Ui.dpf(a, 100)));
+        c.setTextColor(Ui.color(a, on ? R.color.on_accent : R.color.text_primary));
+    }
+
+    /** A scrolling row of single-choice chips; cur[0] is the chosen one. */
+    private static HorizontalScrollView choiceRow(final Activity a, String[] labels, final int[] cur, final Runnable changed) {
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        final TextView[] cs = new TextView[labels.length];
+        for (int i = 0; i < cs.length; i++) {
+            final int idx = i;
+            cs[i] = Ui.chipView(a, labels[i], v -> {
+                if (cur[0] == idx) return;
+                Ui.tick(v);
+                cur[0] = idx;
+                for (int k = 0; k < cs.length; k++) styleChip(a, cs[k], k == cur[0]);
+                changed.run();
+            });
+            styleChip(a, cs[i], i == cur[0]);
+            row.addView(cs[i]);
+        }
+        return scroller(a, row);
+    }
+
+    private static String[] pair(String ar, String en) {
+        return new String[]{ar, en};
+    }
+
+    private static String t2(String ar, String en) {
+        return Lang.isAr() ? ar : en;
+    }
+
     static void show(final Activity a, final String surah, final String ayahNo, final String text, final String plain) {
         if (Build.VERSION.SDK_INT < 29 && a.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -735,7 +992,10 @@ final class ShareCard {
         }
         final Typeface face = face(a);
         final String surahName = a.getString(R.string.card_surah, surah);
-        final int[] sel = {Math.floorMod(Store.shareTheme(a), THEMES.length), Math.floorMod(Store.shareTpl(a), TPL_LABELS.length)};
+        final Opt o0 = loadOpt(a);
+        final int[] sel = {Math.floorMod(Store.shareTheme(a), THEMES.length), Math.floorMod(Store.shareTpl(a), templateCount())};
+        final int[] asp = {o0.aspect}, bg = {o0.bg}, size = {o0.size}, col = {o0.color}, br = {o0.brackets ? 1 : 0};
+        if (!fits(sel[1], asp[0])) sel[1] = 0;
         final int[] gen = {0};
         final boolean[] busy = {false};
 
@@ -751,18 +1011,27 @@ final class ShareCard {
         final ImageView img = new ImageView(a);
         img.setAdjustViewBounds(true);
         img.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        root.addView(img, new LinearLayout.LayoutParams(Ui.dp(a, 190), Ui.dp(a, 338)));
+        final LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(Ui.dp(a, 190), Ui.dp(a, 338));
+        root.addView(img, imgLp);
 
         final Runnable[] rerender = new Runnable[1];
+        final Runnable sizePreview = () -> {
+            int h = asp[0] == 1 ? 238 : asp[0] == 2 ? 190 : 338;
+            imgLp.height = Ui.dp(a, h);
+            img.setLayoutParams(imgLp);
+        };
+        sizePreview.run();
+        final Runnable persist = () -> saveOpt(a, new Opt(asp[0], bg[0], size[0], col[0], br[0] == 1));
         rerender[0] = () -> {
             final int mine = ++gen[0];
             final int th = sel[0], tp = sel[1];
+            final Opt snap = new Opt(asp[0], bg[0], size[0], col[0], br[0] == 1);
             img.animate().cancel();
             img.animate().alpha(0.5f).setDuration(Anim.D_TAP).start();
             new Thread(() -> {
                 Bitmap bm = null;
                 try {
-                    bm = render(surahName, ayahNo, text, th, tp, face, 0.4f);
+                    bm = render(surahName, ayahNo, text, th, tp, face, 0.4f, snap);
                 } catch (Throwable ignored) {
                 }
                 final Bitmap res = bm;
@@ -774,19 +1043,36 @@ final class ShareCard {
             }, "share-card-preview").start();
         };
 
-        LinearLayout tplRow = new LinearLayout(a);
-        tplRow.setOrientation(LinearLayout.HORIZONTAL);
-        final TextView[] chips = new TextView[TPL_LABELS.length];
+        // size
+        root.addView(label(a, t2("المقاس", "Size")), new LinearLayout.LayoutParams(-1, -2));
+        final TextView[][] chipsRef = new TextView[1][];
         final Runnable styleChips = () -> {
+            TextView[] chips = chipsRef[0];
+            if (chips == null) return;
             for (int i = 0; i < chips.length; i++) {
-                boolean on = i == sel[1];
-                chips[i].setBackground(Ui.rect(Ui.color(a, on ? R.color.accent : R.color.neutral_soft), Ui.dpf(a, 100)));
-                chips[i].setTextColor(Ui.color(a, on ? R.color.on_accent : R.color.text_primary));
+                styleChip(a, chips[i], i == sel[1]);
+                chips[i].setVisibility(fits(i, asp[0]) ? View.VISIBLE : View.GONE);
             }
         };
+        root.addView(choiceRow(a, new String[]{t2("حالة 9:16", "Status 9:16"), t2("عمودي 4:5", "Portrait 4:5"), t2("مربع 1:1", "Square 1:1")},
+                asp, () -> {
+                    if (!fits(sel[1], asp[0])) {
+                        sel[1] = 0;
+                        Store.setShareTpl(a, 0);
+                    }
+                    styleChips.run();
+                    sizePreview.run();
+                    persist.run();
+                    rerender[0].run();
+                }), new LinearLayout.LayoutParams(-1, -2));
+
+        // template
+        LinearLayout tplRow = new LinearLayout(a);
+        tplRow.setOrientation(LinearLayout.HORIZONTAL);
+        final TextView[] chips = new TextView[templateCount()];
         for (int i = 0; i < chips.length; i++) {
             final int idx = i;
-            chips[i] = Ui.chipView(a, a.getString(TPL_LABELS[i]), v -> {
+            chips[i] = Ui.chipView(a, tplLabel(a, i), v -> {
                 if (sel[1] == idx) return;
                 Ui.tick(v);
                 sel[1] = idx;
@@ -796,8 +1082,12 @@ final class ShareCard {
             });
             tplRow.addView(chips[i]);
         }
+        chipsRef[0] = chips;
         styleChips.run();
+        root.addView(label(a, a.getString(R.string.card_template)), new LinearLayout.LayoutParams(-1, -2));
+        root.addView(scroller(a, tplRow), new LinearLayout.LayoutParams(-1, -2));
 
+        // colour
         LinearLayout dots = new LinearLayout(a);
         dots.setOrientation(LinearLayout.HORIZONTAL);
         dots.setGravity(Gravity.CENTER_VERTICAL);
@@ -830,26 +1120,68 @@ final class ShareCard {
             });
         }
         styleDots.run();
-
-        root.addView(label(a, R.string.card_template), new LinearLayout.LayoutParams(-1, -2));
-        root.addView(scroller(a, tplRow), new LinearLayout.LayoutParams(-1, -2));
-        root.addView(label(a, R.string.card_color), new LinearLayout.LayoutParams(-1, -2));
+        root.addView(label(a, a.getString(R.string.card_color)), new LinearLayout.LayoutParams(-1, -2));
         root.addView(scroller(a, dots), new LinearLayout.LayoutParams(-1, -2));
 
+        // background, text size, text colour, brackets
+        final Runnable changed = () -> {
+            persist.run();
+            rerender[0].run();
+        };
+        root.addView(label(a, t2("الخلفية", "Background")), new LinearLayout.LayoutParams(-1, -2));
+        root.addView(choiceRow(a, new String[]{t2("تدرج", "Gradient"), t2("سادة", "Solid"), t2("شفق", "Aurora"), t2("نقاط", "Dots"), t2("خطوط", "Lines")},
+                bg, changed), new LinearLayout.LayoutParams(-1, -2));
+        root.addView(label(a, t2("حجم الخط", "Text size")), new LinearLayout.LayoutParams(-1, -2));
+        root.addView(choiceRow(a, new String[]{t2("صغير", "Small"), t2("متوسط", "Medium"), t2("كبير", "Large")}, size, changed),
+                new LinearLayout.LayoutParams(-1, -2));
+        root.addView(label(a, t2("لون النص", "Text colour")), new LinearLayout.LayoutParams(-1, -2));
+        root.addView(choiceRow(a, new String[]{t2("تلقائي", "Auto"), t2("أبيض", "White"), t2("ذهبي", "Gold"), t2("داكن", "Dark")}, col, changed),
+                new LinearLayout.LayoutParams(-1, -2));
+        root.addView(label(a, t2("الأقواس", "Verse brackets")), new LinearLayout.LayoutParams(-1, -2));
+        root.addView(choiceRow(a, new String[]{t2("بدون", "None"), "\uFD3F \uFD3E"}, br, changed), new LinearLayout.LayoutParams(-1, -2));
+
+        // actions
         final AlertDialog[] dlg = new AlertDialog[1];
+        final Runnable[] go = new Runnable[1];
+        final int[] mode = {0};
         TextView wa = button(a, R.string.card_whatsapp, R.drawable.btn_primary, R.color.on_accent);
-        TextView sh = button(a, R.string.card_share_image, R.drawable.btn_secondary, R.color.text_primary);
-        TextView tx = button(a, R.string.card_share_text, R.drawable.btn_secondary, R.color.text_primary);
-        TextView sv2 = button(a, R.string.card_save, R.drawable.btn_secondary, R.color.text_primary);
-        sv2.setOnClickListener(x -> export(a, surahName, ayahNo, text, sel, face, false, true, dlg[0], busy));
-        wa.setOnClickListener(x -> export(a, surahName, ayahNo, text, sel, face, true, false, dlg[0], busy));
-        sh.setOnClickListener(x -> export(a, surahName, ayahNo, text, sel, face, false, false, dlg[0], busy));
+        wa.setOnClickListener(x -> export(a, surahName, ayahNo, text, sel, face, 1, new Opt(asp[0], bg[0], size[0], col[0], br[0] == 1), dlg[0], busy));
+        LinearLayout apps = new LinearLayout(a);
+        String[] appLabels = {"Instagram", "Telegram", "Facebook"};
+        for (int i = 0; i < 3; i++) {
+            final int m = 2 + i;
+            TextView b = button(a, appLabels[i], R.drawable.btn_secondary, R.color.text_primary);
+            b.setTextSize(14);
+            b.setOnClickListener(x -> export(a, surahName, ayahNo, text, sel, face, m, new Opt(asp[0], bg[0], size[0], col[0], br[0] == 1), dlg[0], busy));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(a, 46), 1f);
+            if (i < 2) lp.setMarginEnd(Ui.dp(a, 8));
+            apps.addView(b, lp);
+        }
+        TextView sh = button(a, a.getString(R.string.card_share_image), R.drawable.btn_secondary, R.color.text_primary);
+        sh.setOnClickListener(x -> export(a, surahName, ayahNo, text, sel, face, 0, new Opt(asp[0], bg[0], size[0], col[0], br[0] == 1), dlg[0], busy));
+        TextView sv2 = button(a, a.getString(R.string.card_save), R.drawable.btn_secondary, R.color.text_primary);
+        sv2.setOnClickListener(x -> export(a, surahName, ayahNo, text, sel, face, 5, new Opt(asp[0], bg[0], size[0], col[0], br[0] == 1), dlg[0], busy));
+        TextView wp = button(a, t2("ضبط كخلفية للشاشة", "Set as wallpaper"), R.drawable.btn_secondary, R.color.text_primary);
+        wp.setOnClickListener(x -> export(a, surahName, ayahNo, text, sel, face, 6, new Opt(asp[0], bg[0], size[0], col[0], br[0] == 1), dlg[0], busy));
+        TextView tx = button(a, a.getString(R.string.card_share_text), R.drawable.btn_secondary, R.color.text_primary);
         tx.setOnClickListener(x -> {
             dlg[0].dismiss();
             Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, plain);
             a.startActivity(Intent.createChooser(i, a.getString(R.string.quran_share)));
         });
-        for (TextView b : new TextView[]{wa, sh, sv2, tx}) {
+        TextView cp = button(a, t2("نسخ النص", "Copy text"), R.drawable.btn_secondary, R.color.text_primary);
+        cp.setOnClickListener(x -> {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) a.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("quran", plain));
+            Ui.toast(a, a.getString(R.string.quran_copied));
+        });
+        root.addView(label(a, t2("مشاركة", "Share")), new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams first = new LinearLayout.LayoutParams(-1, Ui.dp(a, 48));
+        root.addView(wa, first);
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2);
+        al.topMargin = Ui.dp(a, 10);
+        root.addView(apps, al);
+        for (TextView b : new TextView[]{sh, sv2, wp, tx, cp}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(a, 48));
             lp.topMargin = Ui.dp(a, 10);
             root.addView(b, lp);
@@ -860,8 +1192,9 @@ final class ShareCard {
         rerender[0].run();
     }
 
+    /** mode: 0 share sheet, 1 WhatsApp, 2 Instagram, 3 Telegram, 4 Facebook, 5 save only, 6 wallpaper. */
     private static void export(final Activity a, final String surahName, final String ayahNo, final String text, final int[] sel,
-                               final Typeface face, final boolean whatsapp, final boolean saveOnly, final AlertDialog d, final boolean[] busy) {
+                               final Typeface face, final int mode, final Opt opt, final AlertDialog d, final boolean[] busy) {
         if (busy[0]) return;
         busy[0] = true;
         final int th = sel[0], tp = sel[1];
@@ -869,9 +1202,9 @@ final class ShareCard {
             Uri u = null;
             boolean gal = false;
             try {
-                Bitmap bm = render(surahName, ayahNo, text, th, tp, face, 1f);
-                gal = saveToGallery(a, bm);
-                if (!saveOnly) u = save(a, bm);
+                Bitmap bm = render(surahName, ayahNo, text, th, tp, face, 1f, opt);
+                if (mode == 5) gal = saveToGallery(a, bm);
+                else u = save(a, bm);
                 bm.recycle();
             } catch (Throwable ignored) {
             }
@@ -880,7 +1213,7 @@ final class ShareCard {
             a.runOnUiThread(() -> {
                 busy[0] = false;
                 if (a.isFinishing() || a.isDestroyed()) return;
-                if (saveOnly) {
+                if (mode == 5) {
                     Ui.toast(a, a.getString(saved ? R.string.card_saved : R.string.card_failed));
                     return;
                 }
@@ -889,10 +1222,23 @@ final class ShareCard {
                     return;
                 }
                 d.dismiss();
-                if (saved) Ui.toast(a, a.getString(R.string.card_saved));
-                sendImage(a, fu, whatsapp);
+                if (mode == 1) sendImage(a, fu, true);
+                else if (mode == 2) sendTo(a, fu, "com.instagram.android");
+                else if (mode == 3) sendTo(a, fu, "org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram");
+                else if (mode == 4) sendTo(a, fu, "com.facebook.katana", "com.facebook.lite");
+                else if (mode == 6) setWallpaper(a, fu);
+                else sendImage(a, fu, false);
             });
         }, "share-card-save").start();
+    }
+
+    private static TextView button(Activity a, CharSequence label, int bg, int colorRes) {
+        TextView t = Ui.text(a, label, 16, colorRes);
+        t.setTypeface(Ui.medium());
+        t.setGravity(Gravity.CENTER);
+        t.setBackgroundResource(bg);
+        Ui.press(a, t);
+        return t;
     }
 
     private static TextView button(Activity a, int label, int bg, int colorRes) {
