@@ -4,6 +4,7 @@ import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
+import android.media.PlaybackParams;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -71,6 +72,27 @@ final class QuranPlayer {
         vol = v;
         try {
             if (mp != null) mp.setVolume(v, v);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private float speed = 1f;
+
+    float speed() {
+        return speed;
+    }
+
+    /** Recitation speed (0.5 - 2). Applied at once while playing, otherwise when the next ayah starts or playback resumes. */
+    void setSpeed(float s) {
+        speed = Math.max(0.5f, Math.min(2f, s));
+        if (mp != null && prepared && playing) applySpeed(mp);
+    }
+
+    private void applySpeed(MediaPlayer p) {
+        try {
+            PlaybackParams pp = p.getPlaybackParams();
+            pp.setSpeed(speed);
+            p.setPlaybackParams(pp);
         } catch (Throwable ignored) {
         }
     }
@@ -172,6 +194,7 @@ final class QuranPlayer {
                     p.setVolume(vol, vol);
                 } catch (Throwable ignored) {
                 }
+                if (speed != 1f) applySpeed(p);
                 p.start();
                 playing = true;
                 if (listener != null) listener.onAyah(mine);
@@ -221,6 +244,7 @@ final class QuranPlayer {
     void resume() {
         if (canResume()) {
             try {
+                if (speed != 1f) applySpeed(mp);
                 mp.start();
                 playing = true;
             } catch (Throwable ignored) {

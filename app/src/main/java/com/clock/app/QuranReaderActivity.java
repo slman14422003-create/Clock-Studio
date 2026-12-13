@@ -26,6 +26,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.os.SystemClock;
@@ -75,7 +76,22 @@ public class QuranReaderActivity extends BaseActivity {
     private LinearLayout pill;
     private WaveView wave;
     private ImageButton pillPlay;
-    private FrameLayout.LayoutParams selLp;
+    // bottom dock: selection card + player/controls card
+    private LinearLayout dock, panel, playerRows;
+    private TextView speedChip, syncChip, asValue, asToggle, fontVal;
+    private ImageButton autoBtn;
+    private android.widget.SeekBar asSeek;
+    private boolean panelOpen, autoOn, touching;
+    private int asLevel = 3;
+    private int syncMode;
+    private long touchUpAt, lastFrameAt;
+    private float carry;
+    private AyahTextView wordView;
+    private int wordAyah = -1;
+    private int[] wordSt, wordEn;
+    private float[] wordCum;
+    private static final float[] AS_DP_PER_SEC = {10f, 16f, 24f, 34f, 46f, 62f, 82f, 108f, 140f, 180f};
+    private static final float[] AUDIO_SPEEDS = {0.75f, 1f, 1.25f, 1.5f, 2f};
     private final Runnable hideBadge = new Runnable() {
         @Override
         public void run() {
@@ -85,12 +101,55 @@ public class QuranReaderActivity extends BaseActivity {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            if (pill == null || pill.getVisibility() != View.VISIBLE) return;
-            int dur = player.duration();
-            if (dur > 0) wave.setProgress(player.position() / (float) dur);
-            pill.postDelayed(this, 90);
+            if (dock == null) return;
+            boolean audio = playerRows != null && playerRows.getVisibility() == View.VISIBLE;
+            if (audio) {
+                int dur = player.duration();
+                if (dur > 0) wave.setProgress(player.position() / (float) dur);
+            }
+            syncWord();
+            if (audio || wordView != null) dock.postDelayed(this, 60);
         }
     };
+
+    private final Runnable autoStep = new Runnable() {
+        @Override
+        public void run() {
+            if (!autoOn || pager == null) return;
+            long now = SystemClock.uptimeMillis();
+            long dt = Math.max(0, Math.min(64, now - lastFrameAt));
+            lastFrameAt = now;
+            boolean blocked = touching || now - touchUpAt < 900 || player.isPlaying() || selected >= 0
+                    || pager.getScrollState() != RecyclerView.SCROLL_STATE_IDLE;
+            if (!blocked) {
+                carry += AS_DP_PER_SEC[asLevel - 1] * getResources().getDisplayMetrics().density * dt / 1000f;
+                int whole = (int) carry;
+                if (whole > 0) {
+                    carry -= whole;
+                    if (pager.canScrollVertically(1)) pager.scrollBy(0, whole);
+                    else {
+                        setAuto(false);
+                        Ui.toast(QuranReaderActivity.this, t2("وصلت إلى نهاية المصحف", "You reached the end of the Mushaf"));
+                        return;
+                    }
+                }
+            }
+            pager.postOnAnimation(this);
+        }
+    };
+
+    private static String t2(String ar, String en) {
+        return Lang.isAr() ? ar : en;
+    }
+
+    private int ri(String key, int def) {
+        try {
+            String v = Store.raw(this, key);
+            return v == null || v.isEmpty() ? def : Integer.parseInt(v);
+        } catch (Exception e) {
+            return def;
+        }
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -104,6 +163,12 @@ public class QuranReaderActivity extends BaseActivity {
         try {
             String f = Store.raw(this, "quran_font");
             if (f != null && !f.isEmpty()) fontSp = Math.max(MIN_FONT, Math.min(MAX_FONT, Integer.parseInt(f)));
+        } catch (Exception ignored) {
+        }
+        asLevel = Math.max(1, Math.min(10, ri("quran_as_level", 3)));
+        syncMode = Math.max(0, Math.min(2, ri("quran_sync", 0)));
+        try {
+            player.setSpeed(Float.parseFloat(Store.raw(this, "quran_audio_speed")));
         } catch (Exception ignored) {
         }
         try {
@@ -139,6 +204,18 @@ public class QuranReaderActivity extends BaseActivity {
                 if (pager.getAdapter() != null) pager.post(this::rebindAll);
             }
         });
+        pager.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
+            @Override
+            public boolean onInterceptTouchEvent(@NonNull RecyclerView rv, @NonNull android.view.MotionEvent e) {
+                int act = e.getActionMasked();
+                if (act == android.view.MotionEvent.ACTION_DOWN) touching = true;
+                else if (act == android.view.MotionEvent.ACTION_UP || act == android.view.MotionEvent.ACTION_CANCEL) {
+                    touching = false;
+                    touchUpAt = SystemClock.uptimeMillis();
+                }
+                return false;
+            }
+        });
         pager.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
@@ -156,13 +233,12 @@ public class QuranReaderActivity extends BaseActivity {
             }
         });
         main.addView(pager, new LinearLayout.LayoutParams(-1, 0, 1f));
-        main.addView(playerPill());
 
         loading = Ui.text(this, getString(R.string.quran_loading), 16, R.color.text_secondary);
         loading.setGravity(Gravity.CENTER);
         root.addView(loading, new FrameLayout.LayoutParams(-1, -1));
 
-        buildSelectionBar();
+        buildDock();
         buildBadge();
         setContentView(root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
@@ -202,6 +278,7 @@ public class QuranReaderActivity extends BaseActivity {
                 }
                 player.listener = audioListener;
                 audioListener.onState(player.isPlaying());
+                updatePill();
                 if (getIntent().getBooleanExtra(EXTRA_PLAY, false)) {
                     int from = getIntent().getIntExtra(EXTRA_AYAH, d.pageFirst[startPos + 1]);
                     player.play(this, d, QuranAudio.current(this), from);
@@ -231,93 +308,72 @@ public class QuranReaderActivity extends BaseActivity {
         mid.setOnClickListener(v -> askPage());
         Ui.press(this, mid);
         bar.addView(mid, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView minus = Ui.chipView(this, "A\u2212", v -> changeFont(-2));
-        TextView plus = Ui.chipView(this, "A+", v -> changeFont(2));
-        ((LinearLayout.LayoutParams) minus.getLayoutParams()).setMarginEnd(Ui.dp(this, 6));
-        ((LinearLayout.LayoutParams) plus.getLayoutParams()).setMarginEnd(0);
-        minus.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
-        plus.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        autoBtn = Ui.iconButton(this, R.drawable.ic_autoscroll, R.string.quran_more, false, v -> onAutoButton());
         playBtn = Ui.iconButton(this, R.drawable.ic_play_fill, R.string.quran_play, true, v -> togglePlay());
         ImageButton more = Ui.iconButton(this, R.drawable.ic_more, R.string.quran_more, false, v -> showMenu());
-        bar.addView(minus);
-        bar.addView(plus);
+        LinearLayout.LayoutParams ab = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40));
+        bar.addView(autoBtn, ab);
         LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40));
-        pb.setMarginStart(Ui.dp(this, 6));
+        pb.setMarginStart(Ui.dp(this, 8));
         bar.addView(playBtn, pb);
         LinearLayout.LayoutParams mb = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40));
-        mb.setMarginStart(Ui.dp(this, 6));
+        mb.setMarginStart(Ui.dp(this, 8));
         bar.addView(more, mb);
         return bar;
     }
 
-    private View playerPill() {
-        pill = new LinearLayout(this);
-        pill.setGravity(Gravity.CENTER_VERTICAL);
-        pill.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        pill.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
-        GradientDrawable pbg = Ui.rect(Ui.alpha(Ui.color(this, R.color.surface_high), 0xF0), Ui.dpf(this, 30));
-        pbg.setStroke(Ui.dp(this, 1), Ui.alpha(Ui.color(this, R.color.text_secondary), 0x30));
-        pill.setBackground(pbg);
-        pill.setElevation(Ui.dpf(this, 6));
-        pill.setVisibility(View.GONE);
-        ImageButton prev = Ui.iconButton(this, R.drawable.ic_ayah_prev, R.string.quran_prev_ayah, false, v -> player.previous());
-        pillPlay = Ui.iconButton(this, R.drawable.ic_play_fill, R.string.quran_play, true, v -> togglePlay());
-        ImageButton next = Ui.iconButton(this, R.drawable.ic_ayah_next, R.string.quran_next_ayah, false, v -> player.next());
-        pill.addView(prev, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48));
-        pl.setMarginStart(Ui.dp(this, 4));
-        pl.setMarginEnd(Ui.dp(this, 4));
-        pill.addView(pillPlay, pl);
-        pill.addView(next, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-        wave = new WaveView(this);
-        wave.setColors(Ui.color(this, R.color.accent_text), Ui.alpha(Ui.color(this, R.color.text_secondary), 0x66));
-        wave.seek = f -> player.seekFraction(f);
-        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, Ui.dp(this, 64), 1f);
-        wl.setMarginStart(Ui.dp(this, 8));
-        pill.addView(wave, wl);
-        ImageButton rec = Ui.iconButton(this, R.drawable.ic_mic, R.string.quran_reciter, false, v -> showReciters());
-        pill.addView(rec, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 4));
-        pill.setLayoutParams(lp);
-        return pill;
+    // ------------------------------------------------------------------ bottom dock
+
+    private GradientDrawable cardBg() {
+        GradientDrawable g = Ui.rect(Ui.alpha(Ui.color(this, R.color.surface_high), 0xF4), Ui.dpf(this, 26));
+        g.setStroke(Ui.dp(this, 1), Ui.alpha(Ui.color(this, R.color.text_secondary), 0x30));
+        return g;
     }
 
-    private void updatePill() {
-        if (pill == null) return;
-        boolean show = player.isPlaying() || player.canResume();
-        pillPlay.setImageResource(player.isPlaying() ? R.drawable.ic_pause_fill : R.drawable.ic_play_fill);
-        wave.setLive(player.isPlaying());
-        boolean was = pill.getVisibility() == View.VISIBLE;
-        pill.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (selLp != null && selBar != null) {
-            selLp.bottomMargin = Ui.dp(this, show ? 144 : 56);
-            selBar.setLayoutParams(selLp);
-        }
-        pill.removeCallbacks(tick);
-        if (show) {
-            if (!was) {
-                pill.setAlpha(0f);
-                pill.setTranslationY(Ui.dp(this, 16));
-                pill.animate().alpha(1f).translationY(0f).setDuration(Anim.D_MED).setInterpolator(Anim.OUT).start();
-            }
-            pill.post(tick);
-        }
+    private void styleChip(TextView c, boolean on) {
+        c.setBackground(Ui.rect(Ui.color(this, on ? R.color.accent : R.color.neutral_soft), Ui.dpf(this, 100)));
+        c.setTextColor(Ui.color(this, on ? R.color.on_accent : R.color.text_primary));
     }
 
-    private void buildSelectionBar() {
+    private TextView panelLabel(String text) {
+        TextView t = Ui.text(this, text, 13, R.color.text_secondary);
+        t.setTypeface(Ui.medium());
+        t.setPaddingRelative(Ui.dp(this, 2), Ui.dp(this, 10), 0, Ui.dp(this, 4));
+        return t;
+    }
+
+    /** One column holding, bottom-up: the controls card (recitation + options) and the selected-ayah card above it. */
+    private void buildDock() {
+        dock = new LinearLayout(this);
+        dock.setOrientation(LinearLayout.VERTICAL);
+        dock.setVisibility(View.GONE);
+        dock.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot && selected >= 0) scrollAyahIntoViewLater(selected);
+        });
+        buildSelectionCard();
+        buildControlsCard();
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        lp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 10));
+        root.addView(dock, lp);
+    }
+
+    private void updateDockVis() {
+        boolean any = (selBar != null && selBar.getVisibility() == View.VISIBLE)
+                || (pill != null && pill.getVisibility() == View.VISIBLE);
+        dock.setVisibility(any ? View.VISIBLE : View.GONE);
+    }
+
+    private void buildSelectionCard() {
         selBar = new LinearLayout(this);
         selBar.setOrientation(LinearLayout.VERTICAL);
-        selBar.setPadding(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 12));
-        GradientDrawable bg = Ui.rect(Ui.color(this, R.color.surface_high), Ui.dpf(this, 28));
-        bg.setStroke(Ui.dp(this, 1), Ui.alpha(Ui.color(this, R.color.text_secondary), 0x38));
-        selBar.setBackground(bg);
-        selBar.setElevation(Ui.dpf(this, 16));
+        selBar.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 12));
+        selBar.setBackground(cardBg());
+        selBar.setElevation(Ui.dpf(this, 14));
         selBar.setVisibility(View.GONE);
 
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPaddingRelative(Ui.dp(this, 6), 0, 0, 0);
+        head.setPaddingRelative(Ui.dp(this, 8), 0, 0, 0);
         selText = Ui.text(this, "", 15, R.color.text_secondary);
         selText.setTypeface(Ui.medium());
         selText.setSingleLine(true);
@@ -325,60 +381,400 @@ public class QuranReaderActivity extends BaseActivity {
         selDl = Ui.iconButton(this, R.drawable.ic_download, R.string.ayah_dl, false, v -> downloadSelected());
         selMark = Ui.iconButton(this, R.drawable.ic_bookmark, R.string.quran_marks, false, v -> toggleMark());
         ImageButton close = Ui.iconButton(this, R.drawable.ic_x, R.string.cancel, false, v -> select(-1));
-        head.addView(selDl, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-        head.addView(selMark, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-        head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        for (View v : new View[]{selDl, selMark, close}) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38));
+            lp.setMarginStart(Ui.dp(this, 6));
+            head.addView(v, lp);
+        }
         selBar.addView(head);
 
         LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, Ui.dp(this, 4), 0, 0);
-        View tafsir = actionPill(R.drawable.ic_quran, R.string.quran_tafsir, true, v -> openTafsir());
-        View listen = actionPill(R.drawable.ic_play_fill, R.string.quran_listen_here, false, v -> playSelected());
-        View share = actionPill(R.drawable.ic_share, R.string.quran_share, false, v -> share());
-        ImageButton copy = Ui.iconButton(this, R.drawable.ic_copy, R.string.quran_copy, false, v -> copy());
-        LinearLayout.LayoutParams t1 = new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1.35f);
-        t1.setMarginEnd(Ui.dp(this, 8));
-        LinearLayout.LayoutParams t2 = new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1f);
-        t2.setMarginEnd(Ui.dp(this, 8));
-        LinearLayout.LayoutParams t3 = new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1f);
-        t3.setMarginEnd(Ui.dp(this, 6));
-        row.addView(tafsir, t1);
-        row.addView(listen, t2);
-        row.addView(share, t3);
-        row.addView(copy, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        row.setPadding(0, Ui.dp(this, 8), 0, 0);
+        View[] tiles = {
+                tile(R.drawable.ic_quran, getString(R.string.quran_tafsir), true, v -> openTafsir()),
+                tile(R.drawable.ic_play_fill, getString(R.string.quran_listen_here), false, v -> playSelected()),
+                tile(R.drawable.ic_share, getString(R.string.quran_share), false, v -> share()),
+                tile(R.drawable.ic_copy, getString(R.string.quran_copy), false, v -> copy())
+        };
+        for (int i = 0; i < tiles.length; i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 58), i == 0 ? 1.25f : 1f);
+            if (i < tiles.length - 1) lp.setMarginEnd(Ui.dp(this, 8));
+            row.addView(tiles[i], lp);
+        }
         selBar.addView(row);
-
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        lp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 12));
-        selLp = lp;
-        root.addView(selBar, lp);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+        sl.bottomMargin = Ui.dp(this, 8);
+        dock.addView(selBar, sl);
     }
 
-    /** Capsule button with an icon and a label; the primary one is filled with the accent colour. */
-    private View actionPill(int icon, int label, boolean primary, View.OnClickListener click) {
+    /** Icon over a short label; the primary tile is filled with the accent colour. */
+    private View tile(int icon, String label, boolean primary, View.OnClickListener click) {
         LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
         int fg = Ui.color(this, primary ? R.color.on_accent : R.color.text_primary);
-        b.setBackground(Ui.rect(Ui.color(this, primary ? R.color.accent : R.color.neutral_soft), Ui.dpf(this, 100)));
+        b.setBackground(Ui.rect(Ui.color(this, primary ? R.color.accent : R.color.neutral_soft), Ui.dpf(this, 18)));
         ImageView ic = new ImageView(this);
         ic.setImageResource(icon);
         ic.setImageTintList(ColorStateList.valueOf(fg));
-        b.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
+        b.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
         TextView t = new TextView(this);
         t.setText(label);
-        t.setTextSize(15);
+        t.setTextSize(12);
         t.setTypeface(Ui.medium());
         t.setTextColor(fg);
         t.setSingleLine(true);
         t.setIncludeFontPadding(false);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
-        tl.setMarginStart(Ui.dp(this, 6));
+        tl.topMargin = Ui.dp(this, 4);
         b.addView(t, tl);
         b.setOnClickListener(click);
         Ui.press(this, b);
         return b;
+    }
+
+    private void buildControlsCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 12));
+        card.setBackground(cardBg());
+        card.setElevation(Ui.dpf(this, 10));
+        card.setVisibility(View.GONE);
+        pill = card;
+
+        // --- recitation: wave on top, transport underneath
+        playerRows = new LinearLayout(this);
+        playerRows.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout r1 = new LinearLayout(this);
+        r1.setGravity(Gravity.CENTER_VERTICAL);
+        wave = new WaveView(this);
+        wave.setColors(Ui.color(this, R.color.accent_text), Ui.alpha(Ui.color(this, R.color.text_secondary), 0x66));
+        wave.seek = f -> player.seekFraction(f);
+        r1.addView(wave, new LinearLayout.LayoutParams(0, Ui.dp(this, 56), 1f));
+        ImageButton rec = Ui.iconButton(this, R.drawable.ic_mic, R.string.quran_reciter, false, v -> showReciters());
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38));
+        rl.setMarginStart(Ui.dp(this, 8));
+        r1.addView(rec, rl);
+        playerRows.addView(r1);
+
+        LinearLayout r2 = new LinearLayout(this);
+        r2.setGravity(Gravity.CENTER);
+        r2.setPadding(0, Ui.dp(this, 4), 0, 0);
+        speedChip = Ui.chipView(this, "1\u00D7", v -> cycleAudioSpeed());
+        syncChip = Ui.chipView(this, "", v -> cycleSync());
+        ImageButton prev = Ui.iconButton(this, R.drawable.ic_ayah_prev, R.string.quran_prev_ayah, false, v -> player.previous());
+        pillPlay = Ui.iconButton(this, R.drawable.ic_play_fill, R.string.quran_play, true, v -> togglePlay());
+        ImageButton next = Ui.iconButton(this, R.drawable.ic_ayah_next, R.string.quran_next_ayah, false, v -> player.next());
+        for (TextView c : new TextView[]{speedChip, syncChip}) {
+            LinearLayout.LayoutParams cl = (LinearLayout.LayoutParams) c.getLayoutParams();
+            cl.setMarginEnd(0);
+            cl.setMarginStart(0);
+            c.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+            styleChip(c, false);
+        }
+        r2.addView(speedChip);
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42));
+        p1.setMarginStart(Ui.dp(this, 14));
+        r2.addView(prev, p1);
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52));
+        p2.setMargins(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+        r2.addView(pillPlay, p2);
+        r2.addView(next, new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
+        LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(-2, -2);
+        p3.setMarginStart(Ui.dp(this, 14));
+        r2.addView(syncChip, p3);
+        playerRows.addView(r2);
+        card.addView(playerRows);
+
+        // --- options panel
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setVisibility(View.GONE);
+
+        LinearLayout h = new LinearLayout(this);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        TextView ht = Ui.text(this, t2("التمرير التلقائي", "Auto scroll"), 16, R.color.text_primary);
+        ht.setTypeface(Ui.medium());
+        h.addView(ht, new LinearLayout.LayoutParams(0, -2, 1f));
+        asToggle = Ui.chipView(this, "", v -> setAuto(!autoOn));
+        ((LinearLayout.LayoutParams) asToggle.getLayoutParams()).setMarginEnd(Ui.dp(this, 8));
+        asToggle.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
+        h.addView(asToggle);
+        ImageButton hide = Ui.iconButton(this, R.drawable.ic_x, R.string.cancel, false, v -> setPanel(false));
+        h.addView(hide, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+        panel.addView(h);
+
+        LinearLayout sp = new LinearLayout(this);
+        sp.setGravity(Gravity.CENTER_VERTICAL);
+        sp.addView(Ui.text(this, t2("بطيء", "Slow"), 12, R.color.text_secondary));
+        asSeek = new android.widget.SeekBar(this);
+        asSeek.setMax(9);
+        asSeek.setProgress(asLevel - 1);
+        asSeek.setProgressTintList(ColorStateList.valueOf(Ui.color(this, R.color.accent)));
+        asSeek.setThumbTintList(ColorStateList.valueOf(Ui.color(this, R.color.accent)));
+        asSeek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar sb, int progress, boolean fromUser) {
+                asLevel = progress + 1;
+                if (asValue != null) asValue.setText(QuranData.num(asLevel));
+                if (fromUser) Store.putRaw(QuranReaderActivity.this, "quran_as_level", String.valueOf(asLevel));
+            }
+
+            @Override
+            public void onStartTrackingTouch(android.widget.SeekBar sb) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(android.widget.SeekBar sb) {
+            }
+        });
+        sp.addView(asSeek, new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1f));
+        sp.addView(Ui.text(this, t2("سريع", "Fast"), 12, R.color.text_secondary));
+        asValue = Ui.text(this, QuranData.num(asLevel), 15, R.color.accent_text);
+        asValue.setTypeface(Ui.medium());
+        asValue.setGravity(Gravity.CENTER);
+        sp.addView(asValue, new LinearLayout.LayoutParams(Ui.dp(this, 30), -2));
+        panel.addView(sp);
+        TextView hint = Ui.text(this, t2("أثناء التلاوة يتبع التمرير الآية تلقائياً، ويتوقف عند لمس الشاشة.",
+                "While reciting, the page follows the verse. Touching the screen pauses it."), 12, R.color.text_secondary);
+        panel.addView(hint);
+
+        panel.addView(panelLabel(t2("سرعة التلاوة", "Recitation speed")));
+        LinearLayout sr = new LinearLayout(this);
+        final TextView[] sc = new TextView[AUDIO_SPEEDS.length];
+        for (int i = 0; i < sc.length; i++) {
+            final float v = AUDIO_SPEEDS[i];
+            sc[i] = Ui.chipView(this, speedLabel(v), x -> {
+                setAudioSpeed(v);
+                for (int k = 0; k < sc.length; k++) styleChip(sc[k], AUDIO_SPEEDS[k] == v);
+            });
+            ((LinearLayout.LayoutParams) sc[i].getLayoutParams()).setMarginEnd(Ui.dp(this, 6));
+            styleChip(sc[i], Math.abs(AUDIO_SPEEDS[i] - player.speed()) < 0.01f);
+            sr.addView(sc[i]);
+        }
+        panel.addView(horizontal(sr));
+
+        panel.addView(panelLabel(t2("مزامنة الكلام مع الآية", "Sync with the recitation")));
+        LinearLayout sy = new LinearLayout(this);
+        String[] syl = {t2("كلمة بكلمة", "Word by word"), t2("الآية كاملة", "Whole verse"), t2("بدون", "Off")};
+        final TextView[] syc = new TextView[3];
+        for (int i = 0; i < 3; i++) {
+            final int m = i;
+            syc[i] = Ui.chipView(this, syl[i], x -> {
+                setSync(m);
+                for (int k = 0; k < 3; k++) styleChip(syc[k], k == syncMode);
+            });
+            ((LinearLayout.LayoutParams) syc[i].getLayoutParams()).setMarginEnd(Ui.dp(this, 6));
+            styleChip(syc[i], i == syncMode);
+            sy.addView(syc[i]);
+        }
+        panel.addView(horizontal(sy));
+
+        panel.addView(panelLabel(t2("حجم الخط", "Text size")));
+        LinearLayout fr = new LinearLayout(this);
+        fr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView fm = Ui.chipView(this, "A\u2212", v -> changeFont(-2));
+        fontVal = Ui.text(this, QuranData.num(fontSp), 16, R.color.text_primary);
+        fontVal.setGravity(Gravity.CENTER);
+        TextView fp = Ui.chipView(this, "A+", v -> changeFont(2));
+        fr.addView(fm);
+        fr.addView(fontVal, new LinearLayout.LayoutParams(Ui.dp(this, 56), -2));
+        fr.addView(fp);
+        panel.addView(fr);
+        card.addView(panel);
+
+        syncPanelState();
+        dock.addView(card, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private HorizontalScrollView horizontal(LinearLayout row) {
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        hs.addView(row, new HorizontalScrollView.LayoutParams(-2, -2));
+        return hs;
+    }
+
+    private static String speedLabel(float v) {
+        return (v == (int) v ? String.valueOf((int) v) : String.valueOf(v)) + "\u00D7";
+    }
+
+    private void syncPanelState() {
+        if (asToggle == null) return;
+        asToggle.setText(autoOn ? t2("إيقاف", "Stop") : t2("تشغيل", "Start"));
+        styleChip(asToggle, autoOn);
+        if (autoBtn != null) {
+            autoBtn.setImageTintList(ColorStateList.valueOf(Ui.color(this, autoOn ? R.color.accent : R.color.text_primary)));
+        }
+        if (speedChip != null) speedChip.setText(speedLabel(player.speed()));
+        if (syncChip != null) {
+            syncChip.setText(syncMode == 0 ? t2("\u2726 كلمة", "\u2726 Word") : syncMode == 1 ? t2("\u2726 آية", "\u2726 Verse") : t2("\u2726 بدون", "\u2726 Off"));
+        }
+    }
+
+    /** Top bar button: starts or stops the auto scroll and shows its options. */
+    private void onAutoButton() {
+        if (autoOn) {
+            setAuto(false);
+            return;
+        }
+        setPanel(true);
+        setAuto(true);
+    }
+
+    private void setPanel(boolean open) {
+        panelOpen = open;
+        updatePill();
+    }
+
+    private void setAuto(boolean on) {
+        autoOn = on;
+        if (on) {
+            lastFrameAt = SystemClock.uptimeMillis();
+            carry = 0f;
+            select(-1);
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            pager.removeCallbacks(autoStep);
+            pager.postOnAnimation(autoStep);
+        } else {
+            pager.removeCallbacks(autoStep);
+            applyKeepOn();
+        }
+        syncPanelState();
+    }
+
+    private void setAudioSpeed(float v) {
+        player.setSpeed(v);
+        Store.putRaw(this, "quran_audio_speed", String.valueOf(v));
+        syncPanelState();
+    }
+
+    private void cycleAudioSpeed() {
+        int i = 0;
+        for (int k = 0; k < AUDIO_SPEEDS.length; k++) if (Math.abs(AUDIO_SPEEDS[k] - player.speed()) < 0.01f) i = k;
+        setAudioSpeed(AUDIO_SPEEDS[(i + 1) % AUDIO_SPEEDS.length]);
+    }
+
+    private void setSync(int m) {
+        syncMode = m;
+        Store.putRaw(this, "quran_sync", String.valueOf(m));
+        clearWord();
+        refreshHighlights();
+        syncPanelState();
+        updatePill();
+    }
+
+    private void cycleSync() {
+        setSync((syncMode + 1) % 3);
+    }
+
+    /** Shows or hides the controls card to match what is going on (recitation, options panel). */
+    private void updatePill() {
+        if (pill == null) return;
+        boolean audio = player.isPlaying() || player.canResume();
+        pillPlay.setImageResource(player.isPlaying() ? R.drawable.ic_pause_fill : R.drawable.ic_play_fill);
+        wave.setLive(player.isPlaying());
+        playerRows.setVisibility(audio ? View.VISIBLE : View.GONE);
+        panel.setVisibility(panelOpen ? View.VISIBLE : View.GONE);
+        boolean show = audio || panelOpen;
+        boolean was = pill.getVisibility() == View.VISIBLE;
+        pill.setVisibility(show ? View.VISIBLE : View.GONE);
+        updateDockVis();
+        syncPanelState();
+        dock.removeCallbacks(tick);
+        if (show) {
+            if (!was) {
+                pill.setAlpha(0f);
+                pill.setTranslationY(Ui.dp(this, 16));
+                pill.animate().alpha(1f).translationY(0f).setDuration(Anim.D_MED).setInterpolator(Anim.OUT).start();
+            }
+            dock.post(tick);
+        }
+        if (selected >= 0) scrollAyahIntoViewLater(selected);
+    }
+
+    // ------------------------------------------------------------------ word sync
+
+    private AyahTextView findAyahView(int ayah) {
+        RecyclerView.ViewHolder vh = pager.findViewHolderForAdapterPosition(d.page[ayah] - 1);
+        if (!(vh instanceof PageVH)) return null;
+        LinearLayout c = ((PageVH) vh).content;
+        for (int i = 0; i < c.getChildCount(); i++) {
+            View v = c.getChildAt(i);
+            if (!(v instanceof AyahTextView) || !(v.getTag() instanceof Seg)) continue;
+            Seg sg = (Seg) v.getTag();
+            if (ayah >= sg.from && ayah < sg.to) return (AyahTextView) v;
+        }
+        return null;
+    }
+
+    private void clearWord() {
+        if (wordView != null) wordView.setWord(-1, -1, 0);
+        wordView = null;
+    }
+
+    /** Words of an ayah with the share of the recitation time each one gets, by its number of letters (no timing data is available). */
+    private void prepareWords(int ayah) {
+        if (wordAyah == ayah) return;
+        wordAyah = ayah;
+        String t = d.text[ayah];
+        java.util.ArrayList<int[]> ws = new java.util.ArrayList<>();
+        java.util.ArrayList<Integer> wt = new java.util.ArrayList<>();
+        int i = 0, n = t.length();
+        while (i < n) {
+            while (i < n && t.charAt(i) == ' ') i++;
+            int st = i, weight = 0;
+            while (i < n && t.charAt(i) != ' ') {
+                int ty = Character.getType(t.charAt(i));
+                if (ty != Character.NON_SPACING_MARK && ty != Character.ENCLOSING_MARK && ty != Character.COMBINING_SPACING_MARK) weight++;
+                i++;
+            }
+            if (i > st && weight > 0) {
+                ws.add(new int[]{st, i});
+                wt.add(weight);
+            }
+        }
+        int m = ws.size();
+        wordSt = new int[m];
+        wordEn = new int[m];
+        wordCum = new float[m + 1];
+        float total = 0;
+        for (int k = 0; k < m; k++) total += wt.get(k);
+        float acc = 0;
+        for (int k = 0; k < m; k++) {
+            wordSt[k] = ws.get(k)[0];
+            wordEn[k] = ws.get(k)[1];
+            wordCum[k] = acc / Math.max(1f, total);
+            acc += wt.get(k);
+        }
+        wordCum[m] = 1f;
+    }
+
+    /** Moves the word highlight along with the recitation. */
+    private void syncWord() {
+        if (d == null || syncMode != 0 || !player.isPlaying() || playing < 0) {
+            if (wordView != null) clearWord();
+            return;
+        }
+        int dur = player.duration();
+        if (dur <= 0) return;
+        prepareWords(playing);
+        if (wordSt == null || wordSt.length == 0) return;
+        float f = player.position() / (float) dur;
+        float g = Math.max(0f, Math.min(0.999f, (f - 0.04f) / 0.93f));
+        int w = 0;
+        while (w < wordSt.length - 1 && wordCum[w + 1] <= g) w++;
+        AyahTextView v = findAyahView(playing);
+        if (v == null) {
+            clearWord();
+            return;
+        }
+        if (v != wordView) clearWord();
+        wordView = v;
+        Seg sg = (Seg) v.getTag();
+        int base = sg.st[playing - sg.from];
+        v.setWord(base + wordSt[w], base + wordEn[w], Ui.color(this, R.color.accent));
     }
 
     private void buildBadge() {
@@ -535,7 +931,8 @@ public class QuranReaderActivity extends BaseActivity {
                 getString(R.string.quran_goto),
                 (keepOn() ? "\u2713 " : "") + getString(R.string.quran_keep_on),
                 getString(R.string.quran_goto_surah),
-                getString(R.string.quran_goto_juz)
+                getString(R.string.quran_goto_juz),
+                t2("التمرير التلقائي والتلاوة والمزامنة", "Auto scroll, recitation & sync")
         };
         new Dlg(this).setTitle(R.string.quran_more).setItems(items, (dlg, which) -> {
             if (which == 0) showReciters();
@@ -549,6 +946,7 @@ public class QuranReaderActivity extends BaseActivity {
                 applyKeepOn();
             } else if (which == 7) chooseSurah();
             else if (which == 8) chooseJuz();
+            else if (which == 9) setPanel(true);
             else {
                 int a = targetAyah();
                 ShareCard.show(this, d.surahShort(d.surahOf[a]), QuranData.num(d.num[a]), d.text[a], ayahShare(a));
@@ -623,7 +1021,7 @@ public class QuranReaderActivity extends BaseActivity {
         float[] y = ayahBounds(ayah);
         if (y == null) return;
         float safeTop = Ui.dp(this, 12);
-        float safeBottom = pager.getHeight() - Ui.dp(this, selBar != null && selBar.getVisibility() == View.VISIBLE ? 112 : 24);
+        float safeBottom = pager.getHeight() - (dock != null && dock.getVisibility() == View.VISIBLE ? dock.getHeight() + Ui.dp(this, 22) : Ui.dp(this, 24));
         float delta = 0f;
         if (y[1] - y[0] > safeBottom - safeTop || y[0] < safeTop) delta = y[0] - safeTop - Ui.dp(this, 28);
         else if (y[1] > safeBottom) delta = y[1] - safeBottom + Ui.dp(this, 20);
@@ -668,6 +1066,7 @@ public class QuranReaderActivity extends BaseActivity {
         if (n == fontSp) return;
         fontSp = n;
         Store.putRaw(this, "quran_font", String.valueOf(n));
+        if (fontVal != null) fontVal.setText(QuranData.num(n));
         rebindAll();
     }
 
@@ -692,6 +1091,7 @@ public class QuranReaderActivity extends BaseActivity {
         selBar.animate().cancel();
         if (selBar.getVisibility() != View.VISIBLE) {
             selBar.setVisibility(View.VISIBLE);
+            updateDockVis();
             selBar.setAlpha(0f);
             selBar.setTranslationY(Ui.dpf(this, 36));
         }
@@ -702,7 +1102,10 @@ public class QuranReaderActivity extends BaseActivity {
         selBar.animate().cancel();
         selBar.animate().alpha(0f).translationY(Ui.dpf(this, 30)).setDuration(Anim.D_SHORT).setInterpolator(Anim.IN)
                 .withEndAction(() -> {
-                    if (selected < 0) selBar.setVisibility(View.GONE);
+                    if (selected < 0) {
+                        selBar.setVisibility(View.GONE);
+                        updateDockVis();
+                    }
                 }).start();
     }
 
@@ -936,7 +1339,7 @@ public class QuranReaderActivity extends BaseActivity {
         int[] rr = new int[4], cc = new int[2];
         int cnt = 0;
         for (int k = sg.from; k < sg.to && cnt < 2; k++) {
-            if (k != selected && k != playing) continue;
+            if (k != selected && !(k == playing && syncMode != 2)) continue;
             rr[cnt * 2] = sg.st[k - sg.from];
             rr[cnt * 2 + 1] = sg.en[k - sg.from];
             cc[cnt] = Ui.alpha(pageText(), 0xFF);
@@ -961,6 +1364,7 @@ public class QuranReaderActivity extends BaseActivity {
         @Override
         public void onAyah(int ayah) {
             playing = ayah;
+            clearWord();
             refreshHighlights();
             wave.setAyah(ayah, QuranData.ar(d.num[ayah]));
             updatePill();
@@ -971,6 +1375,7 @@ public class QuranReaderActivity extends BaseActivity {
         public void onState(boolean on) {
             playBtn.setImageResource(on ? R.drawable.ic_pause_fill : R.drawable.ic_play_fill);
             updatePill();
+            if (!on) clearWord();
             if (!on && !player.canResume() && playing >= 0) {
                 playing = -1;
                 refreshHighlights();
@@ -998,7 +1403,8 @@ public class QuranReaderActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
-        if (pill != null) pill.removeCallbacks(tick);
+        if (dock != null) dock.removeCallbacks(tick);
+        if (pager != null) pager.removeCallbacks(autoStep);
         if (badge != null) badge.removeCallbacks(hideBadge);
         if (player.listener == audioListener) {
             player.listener = null;
@@ -1010,6 +1416,7 @@ public class QuranReaderActivity extends BaseActivity {
     @Override
     protected void onPause() {
         saveProgress();
+        if (autoOn) setAuto(false);
         super.onPause();
     }
 }
