@@ -18,7 +18,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import eightbitlab.com.blurview.BlurView;
+import com.clock.app.glass.GlassView;
 
 /**
  * iOS 26 floating tab bar: a blurred glass capsule over the content with five tabs. A liquid lens sits behind the
@@ -65,7 +65,7 @@ final class NavBar {
         reselect = r;
     }
 
-    private final class Bar extends BlurView {
+    private final class Bar extends GlassView {
         private float downX;
         private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
 
@@ -115,9 +115,8 @@ final class NavBar {
         this.a = a;
         this.cb = cb;
         bar = new Bar(a);
-        bar.setBackground(new GlassDrawable(a, Ui.dpf(a, 100), Glass.panelFill(a), 1f));
-        bar.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
-        bar.setClipToOutline(true);
+        bar.setCorner(Ui.dpf(a, 100));
+        bar.setTint(Glass.panelFill(a));
         bar.setElevation(0f);
         bar.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
         bar.setPadding(Ui.dp(a, 5), Ui.dp(a, 5), Ui.dp(a, 5), Ui.dp(a, 5));
@@ -127,7 +126,7 @@ final class NavBar {
 
         lens = new View(a);
         int lensFill = Appearance.isNight(a) ? 0x33FFFFFF : 0x1F000000;
-        lens.setBackground(new GlassDrawable(a, Ui.dpf(a, 100), lensFill, 0f));
+        lens.setBackground(new GlassDrawable(a, Ui.dpf(a, 100), lensFill, 0.8f));
         lens.setVisibility(View.INVISIBLE);
         stack.addView(lens, new FrameLayout.LayoutParams(Ui.dp(a, 60), Ui.dp(a, 54), Gravity.TOP | Gravity.LEFT));
 

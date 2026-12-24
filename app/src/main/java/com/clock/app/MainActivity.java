@@ -13,7 +13,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import eightbitlab.com.blurview.BlurView;
+import com.clock.app.glass.GlassView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
@@ -112,7 +112,7 @@ public class MainActivity extends BaseActivity implements TabView.Host {
         tabs[3] = new TasksView(this, this);
         for (TabView t : tabs) stage.addView(t, new FrameLayout.LayoutParams(-1, -1));
 
-        final BlurView pillPanel = Glass.panel(this, 100, Glass.panelFill(this));
+        final GlassView pillPanel = Glass.panel(this, 100, Glass.panelFill(this));
         pill = pillPanel;
         LinearLayout pillRow = new LinearLayout(this);
         pillRow.setOrientation(LinearLayout.HORIZONTAL);

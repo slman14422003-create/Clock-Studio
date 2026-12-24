@@ -6,12 +6,10 @@ import android.content.ContextWrapper;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
-import android.os.Build;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewOutlineProvider;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -20,8 +18,7 @@ import android.widget.TextView;
 
 import androidx.recyclerview.widget.RecyclerView;
 
-import eightbitlab.com.blurview.BlurTarget;
-import eightbitlab.com.blurview.BlurView;
+import com.clock.app.glass.GlassView;
 
 /** Liquid Glass (iOS 26): live blur, translucent surfaces with a specular rim, and the helpers every screen shares. */
 final class Glass {
@@ -35,10 +32,9 @@ final class Glass {
         return Store.glass(c);
     }
 
-    /** Blur radius by the strength chosen in Settings (the library multiplies it by its scale factor). */
-    static float blurRadius(Context c) {
+    static float blurDp(Context c) {
         int l = Store.glassLevel(c);
-        return l <= 0 ? 7f : l == 1 ? 11f : 15f;
+        return l <= 0 ? 2.5f : l == 1 ? 4f : 6f;
     }
 
     static Activity activity(Context c) {
@@ -49,10 +45,9 @@ final class Glass {
         return null;
     }
 
-    /** Fill of floating glass (tab bar, menus, pills): light when there is a real blur behind it, denser when not. */
     static int panelFill(Context c) {
         boolean night = Appearance.isNight(c);
-        if (enabled(c)) return night ? 0xB81C1C1E : 0xB8F9F9F9;
+        if (enabled(c)) return night ? 0x992A2A2C : 0xA6FFFFFF;
         return night ? 0xF01C1C1E : 0xF2FFFFFF;
     }
 
@@ -63,38 +58,31 @@ final class Glass {
 
     static Drawable card(Context c, float radiusDp, int fill) {
         if (!enabled(c)) return Ui.rect(fill, Ui.dpf(c, radiusDp));
-        return new GlassDrawable(c, Ui.dpf(c, radiusDp), fill, 0.55f);
+        return new GlassDrawable(c, Ui.dpf(c, radiusDp), fill, 0.8f);
     }
 
     /** Round glass button background (header buttons). */
     static Drawable circle(Context c) {
         int fill = Ui.color(c, R.color.field);
-        Drawable d = enabled(c) ? new GlassDrawable(c, Ui.dpf(c, 100), fill, 0.8f) : Ui.oval(fill);
+        Drawable d = enabled(c) ? new GlassDrawable(c, Ui.dpf(c, 100), fill, 1f) : Ui.oval(fill);
         return new InsetDrawable(d, Ui.dp(c, 4));
     }
 
-    /** A floating blurred glass panel. Without a BlurTarget (or with Glass off) it is just a dense tinted panel. */
-    static BlurView panel(Context c, float radiusDp, int fill) {
-        BlurView bv = new BlurView(c);
-        bv.setBackground(new GlassDrawable(c, Ui.dpf(c, radiusDp), fill, 1f));
-        bv.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
-        bv.setClipToOutline(true);
-        bv.setElevation(Ui.dpf(c, 6));
-        setup(c, bv);
-        return bv;
+    static GlassView panel(Context c, float radiusDp, int fill) {
+        GlassView v = new GlassView(c);
+        v.setCorner(Ui.dpf(c, radiusDp));
+        v.setTint(fill);
+        v.setElevation(Ui.dpf(c, 6));
+        setup(c, v);
+        return v;
     }
 
-    static void setup(Context c, BlurView bv) {
+    static void setup(Context c, GlassView v) {
         if (!enabled(c)) return;
         Activity a = activity(c);
         if (!(a instanceof BaseActivity)) return;
-        BlurTarget t = ((BaseActivity) a).glassTarget();
-        if (t == null) return;
-        try {
-            float sf = Build.VERSION.SDK_INT >= 31 ? 4f : Build.VERSION.SDK_INT >= 29 ? 6f : 8f;
-            bv.setupWith(t, sf, false).setBlurRadius(blurRadius(c));
-        } catch (Throwable ignored) {
-        }
+        v.setBlurDp(blurDp(c));
+        v.setSource(((BaseActivity) a).glassTarget());
     }
 
     // ------------------------------------------------------------------ lists that scroll under the floating bar
@@ -143,7 +131,7 @@ final class Glass {
         if (lastToast != null && lastToast.getParent() instanceof ViewGroup) {
             ((ViewGroup) lastToast.getParent()).removeView(lastToast);
         }
-        final BlurView pill = panel(a, 100, panelFill(a));
+        final GlassView pill = panel(a, 100, panelFill(a));
         TextView t = Ui.text(a, text, 15, R.color.text_primary);
         t.setTypeface(Ui.medium());
         t.setGravity(Gravity.CENTER);
@@ -179,7 +167,7 @@ final class Glass {
         boolean night = Appearance.isNight(c);
         int fill = night ? 0xFF1C1C1E : 0xFFF2F2F7;
         w.setDimAmount(night ? 0.6f : 0.35f);
-        w.setBackgroundDrawable(new InsetDrawable(new GlassDrawable(c, Ui.dpf(c, 28), fill, 0.6f), Ui.dp(c, 4)));
+        w.setBackgroundDrawable(new InsetDrawable(new GlassDrawable(c, Ui.dpf(c, 28), fill, 0.8f), Ui.dp(c, 4)));
         w.setWindowAnimations(R.style.DialogAnim);
     }
 

@@ -17,7 +17,7 @@ import androidx.activity.OnBackPressedCallback;
 import java.util.ArrayList;
 import java.util.List;
 
-import eightbitlab.com.blurview.BlurView;
+import com.clock.app.glass.GlassView;
 
 /**
  * The iOS 26 context menu: a long press lifts the pressed card and a glass panel springs out of it, blurring the
@@ -79,11 +79,8 @@ final class GlassMenu {
         scrim.setAlpha(0f);
         layer.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
 
-        final BlurView menu = Glass.panel(act, 24, night ? 0x992C2C2E : 0xB3FFFFFF);
-        try {
-            menu.setBlurRadius(20f);
-        } catch (Throwable ignored) {
-        }
+        final GlassView menu = Glass.panel(act, 24, night ? 0x992C2C2E : 0xB3FFFFFF);
+        menu.setBlurDp(Glass.blurDp(act) * 1.25f);
         menu.setElevation(Ui.dpf(act, 12));
         LinearLayout col = new LinearLayout(act);
         col.setOrientation(LinearLayout.VERTICAL);

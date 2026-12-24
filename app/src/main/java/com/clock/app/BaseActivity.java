@@ -18,18 +18,19 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
-import eightbitlab.com.blurview.BlurTarget;
+import com.clock.app.glass.GlassEngine;
+import com.clock.app.glass.GlassSource;
 
 /**
  * Base of every screen: keeps the system bar icons readable in day and night mode, picks the iOS transition and
- * hosts the Liquid Glass layers. The screen's own root goes into a BlurTarget on top of a living backdrop; floating
+ * hosts the Liquid Glass layers. The screen's own root goes into a GlassSource on top of a living backdrop; floating
  * glass (tab bar, menus, toasts) sits in an overlay above it and blurs what is underneath, live.
  */
 public abstract class BaseActivity extends AppCompatActivity {
     /** Screen transitions: push (default), bottom sheet, soft zoom. */
     static final int PUSH = 0, SHEET = 1, ZOOM = 2;
 
-    private BlurTarget target;
+    private GlassSource target;
     private FrameLayout overlay;
     private boolean hosted;
     private int insetTop, insetBottom, reserved;
@@ -61,7 +62,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         return glassScreen() && Glass.enabled(this) ? 0 : R.style.AppTheme_Solid;
     }
 
-    BlurTarget glassTarget() {
+    GlassSource glassTarget() {
         return Glass.enabled(this) ? target : null;
     }
 
@@ -102,6 +103,8 @@ public abstract class BaseActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         int t = themeOverride();
         if (t != 0) setTheme(t);
+        GlassEngine.init(this);
+        GlassEngine.setQuality(Store.glassLevel(this) >= 2 ? GlassEngine.QUALITY_FULL : GlassEngine.QUALITY_LIGHT);
         super.onCreate(savedInstanceState);
     }
 
@@ -119,7 +122,8 @@ public abstract class BaseActivity extends AppCompatActivity {
         hosted = true;
         getWindow().setBackgroundDrawable(new ColorDrawable(Ui.color(this, R.color.bg_group)));
         FrameLayout host = new FrameLayout(this);
-        target = new BlurTarget(this);
+        target = new GlassSource(this);
+        target.setBackgroundColor(Ui.color(this, R.color.bg_group));
         final FrameLayout holder = new FrameLayout(this);
         holder.addView(view, new FrameLayout.LayoutParams(-1, -1));
         target.addView(holder, new FrameLayout.LayoutParams(-1, -1));
@@ -161,6 +165,8 @@ public abstract class BaseActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        GlassEngine.init(this);
+        if (target != null) target.invalidate();
     }
 
     @Override
