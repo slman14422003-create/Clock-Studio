@@ -15,7 +15,7 @@ final class Anim {
     /** Leaving curve. */
     static final PathInterpolator IN = new PathInterpolator(0.42f, 0f, 1f, 1f);
     /** Damped spring, zeta 0.86: starts at rest, tiny overshoot, settles softly. */
-    private static final double ZETA = 0.86, OMEGA = 12.5;
+    private static final double ZETA = 0.74, OMEGA = 13.0;
     private static final double WD = OMEGA * Math.sqrt(1 - ZETA * ZETA);
     static final TimeInterpolator SPRING = t -> {
         if (t >= 1f) return 1f;

@@ -1,5 +1,7 @@
 package com.clock.app;
 
+import com.clock.app.glass.GlassSource;
+import com.clock.app.glass.GlassView;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -53,6 +55,7 @@ public class QuranReaderActivity extends BaseActivity {
 
     private QuranData d;
     private int readBg;
+    private GlassSource glassSrc;
     private RecyclerView pager;
     private LinearLayoutManager lm;
     private LinearLayout main;
@@ -186,7 +189,11 @@ public class QuranReaderActivity extends BaseActivity {
         root = new FrameLayout(this);
         main = new LinearLayout(this);
         main.setOrientation(LinearLayout.VERTICAL);
-        root.addView(main, new FrameLayout.LayoutParams(-1, -1));
+        glassSrc = new GlassSource(this);
+        glassSrc.setBackgroundColor(Ui.color(this, R.color.bg_group));
+        glassSrc.addView(new AuroraView(this), new FrameLayout.LayoutParams(-1, -1));
+        glassSrc.addView(main, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(glassSrc, new FrameLayout.LayoutParams(-1, -1));
 
         main.addView(topBar());
 
@@ -412,6 +419,7 @@ public class QuranReaderActivity extends BaseActivity {
                 stripBtn("✕", v -> select(-1))));
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
         sl.bottomMargin = Ui.dp(this, 8);
+        glassCapsule(selBar);
         dock.addView(selBar, sl);
     }
 
@@ -441,6 +449,35 @@ public class QuranReaderActivity extends BaseActivity {
         return b;
     }
 
+    private void glassCapsule(LinearLayout host) {
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        inner.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
+        while (host.getChildCount() > 0) {
+            View child = host.getChildAt(0);
+            host.removeViewAt(0);
+            inner.addView(child);
+        }
+        GlassView glass = Glass.panel(this, 100, Glass.panelFill(this));
+        if (Glass.enabled(this)) {
+            glass.setBlurDp(Glass.blurDp(this));
+            glass.setSource(glassSrc);
+        }
+        glass.addView(inner, new FrameLayout.LayoutParams(-1, -2));
+        host.setBackground(null);
+        host.setPadding(0, 0, 0, 0);
+        host.setElevation(0);
+        host.setClipChildren(false);
+        host.setClipToPadding(false);
+        host.addView(glass, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    @Override
+    GlassSource glassTarget() {
+        return Glass.enabled(this) ? glassSrc : null;
+    }
+
     private View detach(View v) {
         ((android.view.ViewGroup) v.getParent()).removeView(v);
         return v;
@@ -448,7 +485,8 @@ public class QuranReaderActivity extends BaseActivity {
 
     private TextView stripBtn(String text, View.OnClickListener click) {
         TextView t = Ui.chipView(this, text, click);
-        styleChip(t, false);
+        t.setTextColor(Ui.color(this, R.color.text_primary));
+        t.setBackground(null);
         return t;
     }
 
@@ -456,12 +494,14 @@ public class QuranReaderActivity extends BaseActivity {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         for (View v : items) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 48), v == asToggle ? 1.8f : 1f);
             lp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
             v.setPadding(0, 0, 0, 0);
             if (v instanceof TextView) {
                 ((TextView) v).setGravity(Gravity.CENTER);
                 ((TextView) v).setSingleLine(true);
+                androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                        (TextView) v, 10, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             }
             row.addView(v, lp);
         }
@@ -472,7 +512,7 @@ public class QuranReaderActivity extends BaseActivity {
         CharSequence[] items = {getString(R.string.quran_copy),
                 (QuranData.isMarked(this, selected) ? "✓ " : "") + getString(R.string.quran_marks),
                 getString(R.string.ayah_dl)};
-        new Dlg(this).setItems(items, (d, w) -> {
+        new GlassList(this).setItems(items, (d, w) -> {
             if (w == 0) copy();
             else if (w == 1) toggleMark();
             else downloadSelected();
@@ -482,7 +522,7 @@ public class QuranReaderActivity extends BaseActivity {
     private void moreOptions() {
         CharSequence[] items = {t2("سرعة التلاوة", "Speed"), t2("المزامنة", "Sync"), t2("سرعة التمرير", "Scroll speed"),
                 getString(R.string.quran_bg), t2("التمرير والخط", "Scroll & font")};
-        new Dlg(this).setItems(items, (d, w) -> {
+        new GlassList(this).setItems(items, (d, w) -> {
             if (w == 0) {
                 String[] l = new String[AUDIO_SPEEDS.length];
                 int cur = 0;
@@ -508,7 +548,7 @@ public class QuranReaderActivity extends BaseActivity {
     private void pick(String[] labels, int current, Ui.IntCb cb) {
         CharSequence[] items = new CharSequence[labels.length];
         for (int i = 0; i < labels.length; i++) items[i] = (i == current ? "✓ " : "") + labels[i];
-        new Dlg(this).setItems(items, (d, w) -> cb.on(w)).show();
+        new GlassList(this).setItems(items, (d, w) -> cb.on(w)).show();
     }
 
     private void buildControlsCard() {
@@ -684,6 +724,7 @@ public class QuranReaderActivity extends BaseActivity {
         card.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
 
         syncPanelState();
+        glassCapsule(card);
         dock.addView(card, new LinearLayout.LayoutParams(-1, -2));
     }
 
@@ -701,7 +742,7 @@ public class QuranReaderActivity extends BaseActivity {
 
     private void syncPanelState() {
         if (asToggle == null) return;
-        asToggle.setText(autoOn ? t2("إيقاف التمرير", "Stop") : t2("تمرير ▶", "Start"));
+        asToggle.setText(autoOn ? t2("إيقاف", "Stop") : t2("تمرير", "Start"));
         styleChip(asToggle, autoOn);
         if (autoBtn != null) {
             autoBtn.setImageTintList(ColorStateList.valueOf(Ui.color(this, autoOn ? R.color.accent : R.color.text_primary)));
@@ -936,7 +977,7 @@ public class QuranReaderActivity extends BaseActivity {
             QuranAudio.Reciter r = QuranAudio.RECITERS[i];
             items[i] = (r == cur ? "\u2713 " : "") + r.name();
         }
-        new Dlg(this).setTitle(R.string.quran_reciter).setItems(items, (dlg, which) -> {
+        new GlassList(this).setTitle(R.string.quran_reciter).setItems(items, (dlg, which) -> {
             QuranAudio.Reciter r = QuranAudio.RECITERS[which];
             QuranAudio.setCurrent(this, r);
             Ui.toast(this, getString(R.string.quran_reciter_now, r.name()));
@@ -980,7 +1021,8 @@ public class QuranReaderActivity extends BaseActivity {
         return Ui.color(this, R.color.text_secondary);
     }
 
-    private GradientDrawable pageBackground() {
+    private android.graphics.drawable.Drawable pageBackground() {
+        if (readBg == 0) return Glass.card(this, 22);
         GradientDrawable g = Ui.rect(pageBg(), Ui.dpf(this, 22));
         g.setStroke(Ui.hairPx(this), Ui.alpha(pageSub(), 0x28));
         return g;
@@ -989,7 +1031,7 @@ public class QuranReaderActivity extends BaseActivity {
     private void chooseReadBg() {
         String[] labels = {getString(R.string.quran_bg_auto), getString(R.string.quran_bg_paper), getString(R.string.quran_bg_deep),
                 t2("أخضر فاتح", "Mint"), t2("أخضر داكن", "Forest"), t2("كحلي", "Navy"), t2("وردي", "Rose"), t2("أبيض", "White")};
-        Dlg.choose(this, R.string.quran_bg, labels, readBg, i -> {
+        GlassList.choose(this, R.string.quran_bg, labels, readBg, i -> {
             readBg = i;
             Store.putRaw(this, "quran_read_bg", String.valueOf(i));
             rebindAll();
@@ -1033,7 +1075,7 @@ public class QuranReaderActivity extends BaseActivity {
                 t2("التمرير التلقائي والتلاوة والمزامنة", "Auto scroll, recitation & sync"),
                 t2("الأذكار والأدعية والأحاديث", "Adhkar & Hadith")
         };
-        new Dlg(this).setTitle(R.string.quran_more).setItems(items, (dlg, which) -> {
+        new GlassList(this).setTitle(R.string.quran_more).setItems(items, (dlg, which) -> {
             if (which == 0) showReciters();
             else if (which == 1) startActivity(new Intent(this, QuranAudioActivity.class));
             else if (which == 2) startActivity(new Intent(this, QuranTafsirActivity.class)
@@ -1058,14 +1100,14 @@ public class QuranReaderActivity extends BaseActivity {
         String[] labels = new String[QuranData.SURAHS];
         for (int i = 1; i <= QuranData.SURAHS; i++) labels[i - 1] = QuranData.num(i) + " \u00B7 " + d.surahShort(i);
         int cur = curPos < 0 ? 0 : d.surahOf[d.pageFirst[Math.max(0, curPos) + 1]] - 1;
-        Dlg.choose(this, R.string.quran_goto_surah, labels, cur, i -> jumpToPage(d.surahs[i + 1].page));
+        GlassList.choose(this, R.string.quran_goto_surah, labels, cur, i -> jumpToPage(d.surahs[i + 1].page));
     }
 
     private void chooseJuz() {
         String[] labels = new String[30];
         for (int i = 1; i <= 30; i++) labels[i - 1] = getString(R.string.quran_juz_n, QuranData.num(i));
         int cur = curPos < 0 ? 0 : d.juz[d.pageFirst[Math.max(0, curPos) + 1]] - 1;
-        Dlg.choose(this, R.string.quran_goto_juz, labels, cur, i -> jumpToPage(d.juzPage[i + 1]));
+        GlassList.choose(this, R.string.quran_goto_juz, labels, cur, i -> jumpToPage(d.juzPage[i + 1]));
     }
 
     private void jumpToPage(int p) {

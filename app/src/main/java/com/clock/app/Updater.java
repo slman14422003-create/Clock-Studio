@@ -266,8 +266,27 @@ final class Updater {
         }
     }
 
+    private static boolean sameSigner(Context c, File apk) {
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            int flags = android.content.pm.PackageManager.GET_SIGNATURES;
+            android.content.pm.PackageInfo next = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
+            android.content.pm.PackageInfo now = pm.getPackageInfo(c.getPackageName(), flags);
+            if (next == null || next.signatures == null || now.signatures == null) return true;
+            return java.util.Arrays.equals(next.signatures, now.signatures);
+        } catch (Throwable e) {
+            return true;
+        }
+    }
+
     static void install(Activity a, File apk) {
         try {
+            if (!sameSigner(a, apk)) {
+                new Dlg(a).setTitle(R.string.upd_title).setMessage(a.getString(R.string.upd_err_signer))
+                        .setPositiveButton(android.R.string.ok, (d, w) -> {
+                        }).show();
+                return;
+            }
             Uri u = FileProvider.getUriForFile(a, a.getPackageName() + ".fileprovider", apk);
             Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/vnd.android.package-archive")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);

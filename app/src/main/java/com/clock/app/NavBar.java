@@ -11,7 +11,6 @@ import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -19,6 +18,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.clock.app.glass.GlassView;
+import com.clock.app.glass.LiquidBubble;
 
 /**
  * iOS 26 floating tab bar: a blurred glass capsule over the content with five tabs. A liquid lens sits behind the
@@ -66,49 +66,47 @@ final class NavBar {
     }
 
     private final class Bar extends GlassView {
-        private float downX;
-        private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        private LiquidBubble bubble;
 
         Bar(Context c) {
             super(c);
         }
 
         @Override
-        public boolean onInterceptTouchEvent(MotionEvent e) {
-            switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    downX = e.getX();
-                    break;
-                case MotionEvent.ACTION_MOVE:
-                    if (!dragging && Math.abs(e.getX() - downX) > slop) {
-                        // Explicit qualifier to call NavBar's own startDrag, not View.startDrag(ClipData, ...)
-                        NavBar.this.startDrag(e.getX());
-                        return true;
-                    }
-                    break;
-                default:
-                    break;
-            }
-            return dragging;
+        public boolean dispatchTouchEvent(MotionEvent e) {
+            if (bubble == null) return super.dispatchTouchEvent(e);
+            return bubble.dispatch(e, ev -> Bar.super.dispatchTouchEvent(ev));
         }
+    }
 
-        @Override
-        public boolean onTouchEvent(MotionEvent e) {
-            if (!dragging) return false;
-            switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_MOVE:
-                    NavBar.this.drag(e.getX());
-                    return true;
-                case MotionEvent.ACTION_UP:
-                    NavBar.this.endDrag(e.getX(), true);
-                    return true;
-                case MotionEvent.ACTION_CANCEL:
-                    NavBar.this.endDrag(e.getX(), false);
-                    return true;
-                default:
-                    return true;
+    private LiquidBubble bubble() {
+        boolean night = Appearance.isNight(a);
+        return new LiquidBubble(bar, row, items, night ? 0xD9242426 : 0xE6FFFFFF, night, new LiquidBubble.Host() {
+            @Override
+            public void begin() {
+                dragging = true;
+                lens.animate().cancel();
+                lens.setAlpha(0f);
             }
-        }
+
+            @Override
+            public void hover(int i) {
+                if (i != visual) colorTo(visual, i, true);
+            }
+
+            @Override
+            public void commit(int i) {
+                dragging = false;
+                if (i >= 0 && i != selected) cb.onTab(i);
+                if (visual != selected) colorTo(visual, selected, true);
+                placeLens(selected, false);
+            }
+
+            @Override
+            public void end() {
+                lens.animate().alpha(1f).setDuration(Anim.D_TAP).start();
+            }
+        });
     }
 
     private NavBar(BaseActivity a, Callback cb) {
@@ -145,6 +143,7 @@ final class NavBar {
         lp.setMargins(Ui.dp(a, 18), 0, Ui.dp(a, 18), Ui.dp(a, 10));
         ov.addView(n.bar, lp);
         n.build();
+        n.bar.bubble = n.bubble();
         n.bar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> n.placeLens(n.selected, false));
         a.setTiltView(n.bar);
         n.apply(selected, false);
@@ -276,58 +275,5 @@ final class NavBar {
                 PropertyValuesHolder.ofFloat(View.SCALE_X, 1.16f, 1f),
                 PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.1f, 1f))
                 .setDuration(Anim.D_LONG).start();
-    }
-
-    private int nearest(float x) {
-        int best = 0;
-        float bd = Float.MAX_VALUE;
-        for (int i = 0; i < COUNT; i++) {
-            float c = slotLeft(i) + items[i].getWidth() / 2f;
-            float d = Math.abs(c - x);
-            if (d < bd) {
-                bd = d;
-                best = i;
-            }
-        }
-        return best;
-    }
-
-    private void startDrag(float x) {
-        dragging = true;
-        bar.getParent().requestDisallowInterceptTouchEvent(true);
-        lens.animate().cancel();
-        lens.animate().scaleX(1.18f).scaleY(1.14f).setDuration(Anim.D_MED).setInterpolator(Anim.SPRING).start();
-        bar.animate().scaleX(1.03f).scaleY(1.03f).setDuration(Anim.D_MED).setInterpolator(Anim.SPRING).start();
-        bar.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        drag(x);
-    }
-
-    private void drag(float x) {
-        float w = lens.getLayoutParams().width;
-        float min = slotLeft(0), max = slotLeft(0);
-        for (int i = 1; i < COUNT; i++) {
-            min = Math.min(min, slotLeft(i));
-            max = Math.max(max, slotLeft(i));
-        }
-        float tx = Math.max(min, Math.min(max, x - w / 2f - stack.getLeft()));
-        lens.setTranslationX(tx);
-        int n = nearest(tx + w / 2f);
-        if (n != visual) {
-            Ui.tick(bar);
-            colorTo(visual, n, true);
-        }
-    }
-
-    private void endDrag(float x, boolean commit) {
-        dragging = false;
-        bar.animate().scaleX(1f).scaleY(1f).setDuration(Anim.D_MED).setInterpolator(Anim.SPRING).start();
-        float w = lens.getLayoutParams().width;
-        int n = commit ? nearest(lens.getTranslationX() + w / 2f) : selected;
-        if (n != selected) cb.onTab(n);
-        // opening a screen (Settings) leaves the selection where it was: lens and colours go back
-        if (n != selected) {
-            colorTo(visual, selected, true);
-        }
-        placeLens(selected, true);
     }
 }

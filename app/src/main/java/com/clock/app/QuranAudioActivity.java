@@ -98,7 +98,7 @@ public class QuranAudioActivity extends BaseActivity {
             names[i] = QuranAudio.RECITERS[i].name();
             if (QuranAudio.RECITERS[i].folder.equals(now.folder)) cur = i;
         }
-        Dlg.choose(this, R.string.quran_reciter, names, cur, i -> {
+        GlassList.choose(this, R.string.quran_reciter, names, cur, i -> {
             QuranAudio.setCurrent(this, QuranAudio.RECITERS[i]);
             Ui.setValue(reciterRow, QuranAudio.RECITERS[i].name());
             refreshAll();
@@ -139,7 +139,7 @@ public class QuranAudioActivity extends BaseActivity {
         }
         if (QuranAudio.have(this, r, s) >= s.ayahs) {
             String[] items = {getString(R.string.quran_audio_play), getString(R.string.quran_audio_delete)};
-            Dlg.choose(this, R.string.quran_audio, items, -1, i -> {
+            GlassList.choose(this, R.string.quran_audio, items, -1, i -> {
                 if (i == 0) {
                     startActivity(new Intent(this, QuranReaderActivity.class)
                             .putExtra(QuranReaderActivity.EXTRA_PAGE, s.page)

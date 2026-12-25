@@ -34,6 +34,7 @@ jobs:
           [ -n "$V" ] || { echo "::error::empty version"; exit 1; }
           echo "APP_VERSION_NAME=$V" >> "$GITHUB_ENV"
           echo "TAG=v$V" >> "$GITHUB_ENV"
+          echo "VERSION_CODE_OVERRIDE=$(( $(date +%s) / 60 ))" >> "$GITHUB_ENV"
 
       - name: Guard (exported components)
         run: |
@@ -83,6 +84,23 @@ jobs:
           APK="$(ls app/build/outputs/apk/release/*.apk | head -n1)"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | tee "$RUNNER_TEMP/cert.txt"
           grep -q "Signer #1 certificate DN: CN=Clock Studio" "$RUNNER_TEMP/cert.txt" || { echo "::error::APK is not signed with the permanent key"; exit 1; }
+
+      - name: Same key as the previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p prev
+          if ! gh release download --pattern '*.apk' --dir prev; then
+            echo "::warning::no previous release APK to compare with"
+            exit 0
+          fi
+          SIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          cert() { "$SIGNER" verify --print-certs "$1" | grep -m1 'SHA-256 digest' | awk '{print $NF}'; }
+          OLD="$(cert "$(ls prev/*.apk | head -n1)")"
+          NEW="$(cert "$(ls app/build/outputs/apk/release/*.apk | head -n1)")"
+          echo "previous: $OLD"
+          echo "new: $NEW"
+          [ "$OLD" = "$NEW" ] || { echo "::error::the signing key differs from the previous release, installed apps cannot update"; exit 1; }
 
       - name: Collect files
         run: |

@@ -755,7 +755,7 @@ public class QuranActivity extends BaseActivity {
         bar.setProgress(pct);
         other.setVisibility(View.VISIBLE);
         other.setText(ar ? "تغيير" : "Change");
-        other.setOnClickListener(x -> new Dlg(this).setItems(new CharSequence[]{
+        other.setOnClickListener(x -> new GlassList(this).setItems(new CharSequence[]{
                 ar ? "تغيير المدة" : "Change duration", ar ? "إيقاف الختمة" : "Stop the plan"}, (dlg, w) -> {
             if (w == 0) choosePlan();
             else {
@@ -785,7 +785,7 @@ public class QuranActivity extends BaseActivity {
             int per = (QuranData.PAGES + dd - 1) / dd;
             items[i] = QuranData.num(dd) + (ar ? " يوماً \u00B7 " : " days \u00B7 ") + QuranData.num(per) + (ar ? " صفحة يومياً" : " pages a day");
         }
-        new Dlg(this).setTitle(ar ? "مدة الختمة" : "Khatma duration").setItems(items, (dlg, w) -> {
+        new GlassList(this).setTitle(ar ? "مدة الختمة" : "Khatma duration").setItems(items, (dlg, w) -> {
             QuranPlan.start(this, QuranPlan.CHOICES[w]);
             rebuild();
         }).show();

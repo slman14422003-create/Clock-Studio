@@ -65,7 +65,9 @@ final class GlassMenu {
 
     static void show(final View anchor, final List<Item> items) {
         final Activity act = Glass.activity(anchor.getContext());
-        final FrameLayout ov = act instanceof BaseActivity ? ((BaseActivity) act).glassOverlay() : null;
+        FrameLayout found = act instanceof BaseActivity ? ((BaseActivity) act).glassOverlay() : null;
+        if (found == null && act instanceof BaseActivity) found = act.findViewById(android.R.id.content);
+        final FrameLayout ov = found;
         if (ov == null || items.isEmpty() || !anchor.isAttachedToWindow()) {
             fallback(anchor, items);
             return;
@@ -85,7 +87,9 @@ final class GlassMenu {
         LinearLayout col = new LinearLayout(act);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(0, Ui.dp(act, 6), 0, Ui.dp(act, 6));
-        menu.addView(col, new FrameLayout.LayoutParams(-1, -2));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(act);
+        scroll.addView(col);
+        menu.addView(scroll, new FrameLayout.LayoutParams(-1, -2));
         layer.addView(menu, new FrameLayout.LayoutParams(-2, -2));
         ov.addView(layer, new FrameLayout.LayoutParams(-1, -1));
 
@@ -129,7 +133,7 @@ final class GlassMenu {
         int screenH = act.getResources().getDisplayMetrics().heightPixels;
         int mw = Math.min(Ui.dp(act, 260), screenW - Ui.dp(act, 32));
         menu.measure(View.MeasureSpec.makeMeasureSpec(mw, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(screenH, View.MeasureSpec.AT_MOST));
+                View.MeasureSpec.makeMeasureSpec(screenH * 2 / 3, View.MeasureSpec.AT_MOST));
         int mh = menu.getMeasuredHeight();
         int[] ao = new int[2], oo = new int[2];
         anchor.getLocationInWindow(ao);
@@ -146,6 +150,11 @@ final class GlassMenu {
             top = ar.top - gap - mh;
         }
         top = Math.max(b.glassInsetTop() + margin, Math.min(top, floor - mh));
+        final boolean centered = ar.height() > screenH / 2;
+        if (centered) {
+            top = Math.max(0, (floor - mh) / 2);
+            left = (screenW - mw) / 2;
+        }
         FrameLayout.LayoutParams mp = new FrameLayout.LayoutParams(mw, mh, Gravity.TOP | Gravity.LEFT);
         mp.leftMargin = left;
         mp.topMargin = top;
@@ -157,7 +166,7 @@ final class GlassMenu {
         menu.setScaleY(0.35f);
 
         anchor.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        final float lift = 1.035f;
+        final float lift = centered ? 1f : 1.035f;
         anchor.animate().cancel();
         anchor.animate().scaleX(lift).scaleY(lift).setDuration(Anim.D_MED).setInterpolator(Anim.SPRING).start();
         scrim.animate().alpha(1f).setDuration(Anim.D_MED).setInterpolator(Anim.OUT).start();
