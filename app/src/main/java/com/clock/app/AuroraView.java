@@ -21,8 +21,8 @@ final class AuroraView extends View {
     AuroraView(Context c) {
         super(c);
         colors = Appearance.isNight(c)
-                ? new int[]{0x803D5AFE, 0x70AF52DE, 0x6000B8A9, 0x80FF7A1A}
-                : new int[]{0x707AA2FF, 0x60D58CF0, 0x5550D8C8, 0x70FFB066};
+                ? new int[]{0x803D5AFE, 0x70AF52DE, 0x6000B8A9, 0x605E5CE6}
+                : new int[]{0x707AA2FF, 0x60D58CF0, 0x5550D8C8, 0x609FA8FF};
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
