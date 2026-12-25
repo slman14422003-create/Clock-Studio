@@ -224,6 +224,7 @@
         <activity android:name=".QiblaActivity" android:exported="false" />
         <activity android:name=".TasbihActivity" android:exported="false" />
         <activity android:name=".QuranActivity" android:exported="false" />
+        <activity android:name=".AzkarActivity" android:exported="false" />
         <activity android:name=".QuranAudioActivity" android:exported="false" />
         <activity android:name=".QuranTafsirActivity" android:exported="false" />
         <activity

@@ -502,6 +502,17 @@ public class QuranActivity extends BaseActivity {
         actions2.addView(share, b);
         actions2.addView(suggest, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
         c.addView(actions2);
+        LinearLayout actions3 = new LinearLayout(this);
+        actions3.setPadding(0, Ui.dp(this, 10), 0, 0);
+        TextView adhkar = heroButton(R.string.quran_adhkar, Color.WHITE, 0xFF0B3D4A);
+        TextView duas = heroButton(R.string.quran_duas, Color.WHITE, 0xFF0B3D4A);
+        adhkar.setOnClickListener(x -> startActivity(new Intent(this, AzkarActivity.class)));
+        duas.setOnClickListener(x -> startActivity(new Intent(this, AzkarActivity.class).putExtra("duas", true)));
+        LinearLayout.LayoutParams e = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f);
+        e.setMarginEnd(Ui.dp(this, 10));
+        actions3.addView(adhkar, e);
+        actions3.addView(duas, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
+        c.addView(actions3);
         c.setTag(new TextView[]{verse, ref, read, tafsir, share, suggest, cap, note});
         RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(-1, -2);
         lp.setMargins(Ui.dp(this, 16), Ui.dp(this, 2), Ui.dp(this, 16), Ui.dp(this, 12));

@@ -157,7 +157,7 @@ public class QuranReaderActivity extends BaseActivity {
         useGroupedBackground();
         applyKeepOn();
         try {
-            readBg = Math.max(0, Math.min(2, Integer.parseInt(Store.raw(this, "quran_read_bg"))));
+            readBg = Math.max(0, Math.min(7, Integer.parseInt(Store.raw(this, "quran_read_bg"))));
         } catch (Exception ignored) {
         }
         try {
@@ -402,6 +402,14 @@ public class QuranReaderActivity extends BaseActivity {
             row.addView(tiles[i], lp);
         }
         selBar.addView(row);
+        selBar.removeAllViews();
+        selBar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+        selBar.addView(strip(
+                stripBtn(getString(R.string.quran_tafsir), v -> openTafsir()),
+                stripBtn(getString(R.string.quran_listen_here), v -> playSelected()),
+                stripBtn(getString(R.string.quran_share), v -> share()),
+                stripBtn("⋯", v -> ayahMore()),
+                stripBtn("✕", v -> select(-1))));
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
         sl.bottomMargin = Ui.dp(this, 8);
         dock.addView(selBar, sl);
@@ -433,6 +441,76 @@ public class QuranReaderActivity extends BaseActivity {
         return b;
     }
 
+    private View detach(View v) {
+        ((android.view.ViewGroup) v.getParent()).removeView(v);
+        return v;
+    }
+
+    private TextView stripBtn(String text, View.OnClickListener click) {
+        TextView t = Ui.chipView(this, text, click);
+        styleChip(t, false);
+        return t;
+    }
+
+    private LinearLayout strip(View... items) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        for (View v : items) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f);
+            lp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
+            v.setPadding(0, 0, 0, 0);
+            if (v instanceof TextView) {
+                ((TextView) v).setGravity(Gravity.CENTER);
+                ((TextView) v).setSingleLine(true);
+            }
+            row.addView(v, lp);
+        }
+        return row;
+    }
+
+    private void ayahMore() {
+        CharSequence[] items = {getString(R.string.quran_copy),
+                (QuranData.isMarked(this, selected) ? "✓ " : "") + getString(R.string.quran_marks),
+                getString(R.string.ayah_dl)};
+        new Dlg(this).setItems(items, (d, w) -> {
+            if (w == 0) copy();
+            else if (w == 1) toggleMark();
+            else downloadSelected();
+        }).show();
+    }
+
+    private void moreOptions() {
+        CharSequence[] items = {t2("سرعة التلاوة", "Speed"), t2("المزامنة", "Sync"), t2("سرعة التمرير", "Scroll speed"),
+                getString(R.string.quran_bg), t2("التمرير والخط", "Scroll & font")};
+        new Dlg(this).setItems(items, (d, w) -> {
+            if (w == 0) {
+                String[] l = new String[AUDIO_SPEEDS.length];
+                int cur = 0;
+                for (int i = 0; i < l.length; i++) {
+                    l[i] = speedLabel(AUDIO_SPEEDS[i]);
+                    if (Math.abs(AUDIO_SPEEDS[i] - player.speed()) < 0.01f) cur = i;
+                }
+                pick(l, cur, i -> setAudioSpeed(AUDIO_SPEEDS[i]));
+            } else if (w == 1) {
+                pick(new String[]{t2("كلمة بكلمة", "Word by word"), t2("الآية كاملة", "Whole verse"), t2("بدون", "Off")}, syncMode, i -> setSync(i));
+            } else if (w == 2) {
+                String[] l = new String[10];
+                for (int i = 0; i < 10; i++) l[i] = QuranData.num(i + 1);
+                pick(l, asLevel - 1, i -> {
+                    asLevel = i + 1;
+                    Store.putRaw(this, "quran_as_level", String.valueOf(asLevel));
+                });
+            } else if (w == 3) chooseReadBg();
+            else setPanel(true);
+        }).show();
+    }
+
+    private void pick(String[] labels, int current, Ui.IntCb cb) {
+        CharSequence[] items = new CharSequence[labels.length];
+        for (int i = 0; i < labels.length; i++) items[i] = (i == current ? "✓ " : "") + labels[i];
+        new Dlg(this).setItems(items, (d, w) -> cb.on(w)).show();
+    }
+
     private void buildControlsCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -451,7 +529,7 @@ public class QuranReaderActivity extends BaseActivity {
         wave = new WaveView(this);
         wave.setColors(Ui.color(this, R.color.accent_text), Ui.alpha(Ui.color(this, R.color.text_secondary), 0x66));
         wave.seek = f -> player.seekFraction(f);
-        r1.addView(wave, new LinearLayout.LayoutParams(0, Ui.dp(this, 56), 1f));
+        r1.addView(wave, new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1f));
         ImageButton rec = Ui.iconButton(this, R.drawable.ic_mic, R.string.quran_reciter, false, v -> showReciters());
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38));
         rl.setMarginStart(Ui.dp(this, 8));
@@ -484,6 +562,11 @@ public class QuranReaderActivity extends BaseActivity {
         LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(-2, -2);
         p3.setMarginStart(Ui.dp(this, 14));
         r2.addView(syncChip, p3);
+        speedChip.setVisibility(View.GONE);
+        syncChip.setVisibility(View.GONE);
+        TextView more = Ui.chipView(this, t2("خيارات", "Options"), v -> setPanel(true));
+        styleChip(more, false);
+        r2.addView(more);
         playerRows.addView(r2);
         card.addView(playerRows);
 
@@ -584,6 +667,22 @@ public class QuranReaderActivity extends BaseActivity {
         panel.addView(fr);
         card.addView(panel);
 
+        playerRows.removeAllViews();
+        playerRows.addView(strip(
+                stripBtn(t2("القارئ", "Reciter"), v -> showReciters()),
+                stripBtn("⏮", v -> player.previous()),
+                detach(pillPlay),
+                stripBtn("⏭", v -> player.next()),
+                stripBtn("⋯", v -> moreOptions())));
+        panel.removeAllViews();
+        panel.addView(strip(
+                stripBtn("A−", v -> changeFont(-2)),
+                detach(asToggle),
+                stripBtn("A+", v -> changeFont(2)),
+                stripBtn("⋯", v -> moreOptions()),
+                stripBtn("✕", v -> setPanel(false))));
+        card.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+
         syncPanelState();
         dock.addView(card, new LinearLayout.LayoutParams(-1, -2));
     }
@@ -602,7 +701,7 @@ public class QuranReaderActivity extends BaseActivity {
 
     private void syncPanelState() {
         if (asToggle == null) return;
-        asToggle.setText(autoOn ? t2("إيقاف", "Stop") : t2("تشغيل", "Start"));
+        asToggle.setText(autoOn ? t2("إيقاف التمرير", "Stop") : t2("تمرير ▶", "Start"));
         styleChip(asToggle, autoOn);
         if (autoBtn != null) {
             autoBtn.setImageTintList(ColorStateList.valueOf(Ui.color(this, autoOn ? R.color.accent : R.color.text_primary)));
@@ -625,6 +724,7 @@ public class QuranReaderActivity extends BaseActivity {
 
     private void setPanel(boolean open) {
         panelOpen = open;
+        if (open && selected >= 0) select(-1);
         updatePill();
     }
 
@@ -675,9 +775,9 @@ public class QuranReaderActivity extends BaseActivity {
         boolean audio = player.isPlaying() || player.canResume();
         pillPlay.setImageResource(player.isPlaying() ? R.drawable.ic_pause_fill : R.drawable.ic_play_fill);
         wave.setLive(player.isPlaying());
-        playerRows.setVisibility(audio ? View.VISIBLE : View.GONE);
+        playerRows.setVisibility(audio && !panelOpen ? View.VISIBLE : View.GONE);
         panel.setVisibility(panelOpen ? View.VISIBLE : View.GONE);
-        boolean show = audio || panelOpen;
+        boolean show = (audio || panelOpen) && selected < 0;
         boolean was = pill.getVisibility() == View.VISIBLE;
         pill.setVisibility(show ? View.VISIBLE : View.GONE);
         updateDockVis();
@@ -866,20 +966,17 @@ public class QuranReaderActivity extends BaseActivity {
     }
 
     private int pageBg() {
-        if (readBg == 1) return 0xFFF3E7CF;
-        if (readBg == 2) return 0xFF0B0B0D;
+        if (readBg > 0) return new int[]{0xFFF3E7CF,0xFF0B0B0D,0xFFE3EFE0,0xFF0E1F17,0xFF101A2E,0xFFF8ECEC,0xFFFFFFFF}[readBg - 1];
         return Ui.color(this, R.color.surface);
     }
 
     private int pageText() {
-        if (readBg == 1) return 0xFF3B2A1A;
-        if (readBg == 2) return 0xFFE9E6DD;
+        if (readBg > 0) return new int[]{0xFF3B2A1A,0xFFE9E6DD,0xFF1E3320,0xFFE4EFE6,0xFFE3E9F7,0xFF3D2226,0xFF111111}[readBg - 1];
         return Ui.color(this, R.color.text_primary);
     }
 
     private int pageSub() {
-        if (readBg == 1) return 0xAA3B2A1A;
-        if (readBg == 2) return 0xAAE9E6DD;
+        if (readBg > 0) return new int[]{0xAA3B2A1A,0xAAE9E6DD,0xAA1E3320,0xAAE4EFE6,0xAAE3E9F7,0xAA3D2226,0xAA111111}[readBg - 1];
         return Ui.color(this, R.color.text_secondary);
     }
 
@@ -890,7 +987,8 @@ public class QuranReaderActivity extends BaseActivity {
     }
 
     private void chooseReadBg() {
-        String[] labels = {getString(R.string.quran_bg_auto), getString(R.string.quran_bg_paper), getString(R.string.quran_bg_deep)};
+        String[] labels = {getString(R.string.quran_bg_auto), getString(R.string.quran_bg_paper), getString(R.string.quran_bg_deep),
+                t2("أخضر فاتح", "Mint"), t2("أخضر داكن", "Forest"), t2("كحلي", "Navy"), t2("وردي", "Rose"), t2("أبيض", "White")};
         Dlg.choose(this, R.string.quran_bg, labels, readBg, i -> {
             readBg = i;
             Store.putRaw(this, "quran_read_bg", String.valueOf(i));
@@ -932,7 +1030,8 @@ public class QuranReaderActivity extends BaseActivity {
                 (keepOn() ? "\u2713 " : "") + getString(R.string.quran_keep_on),
                 getString(R.string.quran_goto_surah),
                 getString(R.string.quran_goto_juz),
-                t2("التمرير التلقائي والتلاوة والمزامنة", "Auto scroll, recitation & sync")
+                t2("التمرير التلقائي والتلاوة والمزامنة", "Auto scroll, recitation & sync"),
+                t2("الأذكار والأدعية والأحاديث", "Adhkar & Hadith")
         };
         new Dlg(this).setTitle(R.string.quran_more).setItems(items, (dlg, which) -> {
             if (which == 0) showReciters();
@@ -947,6 +1046,7 @@ public class QuranReaderActivity extends BaseActivity {
             } else if (which == 7) chooseSurah();
             else if (which == 8) chooseJuz();
             else if (which == 9) setPanel(true);
+            else if (which == 10) startActivity(new Intent(this, AzkarActivity.class));
             else {
                 int a = targetAyah();
                 ShareCard.show(this, d.surahShort(d.surahOf[a]), QuranData.num(d.num[a]), d.text[a], ayahShare(a));
@@ -1089,6 +1189,7 @@ public class QuranReaderActivity extends BaseActivity {
         selMark.setImageResource(QuranData.isMarked(this, selected) ? R.drawable.ic_bookmark_fill : R.drawable.ic_bookmark);
         updateDlIcon();
         selBar.animate().cancel();
+        if (pill != null) pill.setVisibility(View.GONE);
         if (selBar.getVisibility() != View.VISIBLE) {
             selBar.setVisibility(View.VISIBLE);
             updateDockVis();
@@ -1104,7 +1205,7 @@ public class QuranReaderActivity extends BaseActivity {
                 .withEndAction(() -> {
                     if (selected < 0) {
                         selBar.setVisibility(View.GONE);
-                        updateDockVis();
+                        updatePill();
                     }
                 }).start();
     }
