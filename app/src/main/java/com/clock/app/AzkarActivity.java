@@ -1,6 +1,7 @@
 package com.clock.app;
 
 import android.content.*;
+import android.content.ClipboardManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.*;
