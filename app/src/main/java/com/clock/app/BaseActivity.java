@@ -104,7 +104,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         int t = themeOverride();
         if (t != 0) setTheme(t);
         GlassEngine.init(this);
-        GlassEngine.setQuality(Store.glassLevel(this) >= 2 ? GlassEngine.QUALITY_FULL : GlassEngine.QUALITY_LIGHT);
+        GlassEngine.setQuality(Store.glassLevel(this) >= 1 ? GlassEngine.QUALITY_FULL : GlassEngine.QUALITY_LIGHT);
         super.onCreate(savedInstanceState);
     }
 
@@ -125,6 +125,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         target = new GlassSource(this);
         target.setBackgroundColor(Ui.color(this, R.color.bg_group));
         final FrameLayout holder = new FrameLayout(this);
+        target.addView(new AuroraView(this), new FrameLayout.LayoutParams(-1, -1));
         holder.addView(view, new FrameLayout.LayoutParams(-1, -1));
         target.addView(holder, new FrameLayout.LayoutParams(-1, -1));
         host.addView(target, new FrameLayout.LayoutParams(-1, -1));

@@ -1,6 +1,7 @@
 package com.clock.app;
 
 import android.content.Context;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
@@ -15,6 +16,8 @@ import android.graphics.drawable.Drawable;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.clock.app.glass.GlassView;
+
 final class GlassDrawable extends Drawable {
     private final Paint fillP = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sheenP = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -22,6 +25,7 @@ final class GlassDrawable extends Drawable {
     private final Paint shadeP = stroke();
     private final Paint hairP = stroke();
     private final Paint rimP = stroke();
+    private final Paint noiseP = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rf = new RectF();
     private final Rect cached = new Rect();
     private final float radius;
@@ -38,6 +42,7 @@ final class GlassDrawable extends Drawable {
         density = c.getResources().getDisplayMetrics().density;
         night = Appearance.isNight(c);
         hairP.setColor(night ? white(0.10f) : black(0.07f));
+        noiseP.setShader(new BitmapShader(GlassView.noise(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
     }
 
     private static Paint stroke() {
@@ -104,6 +109,8 @@ final class GlassDrawable extends Drawable {
         shadeP.setAlpha(alpha);
         rimP.setAlpha(alpha);
         hairP.setColor(Glass.dim(night ? white(0.10f) : black(0.07f), alpha / 255f));
+        noiseP.setAlpha(Math.round(10 * alpha / 255f));
+        cv.drawRoundRect(rf, rr, rr, noiseP);
         cv.drawRoundRect(rf, rr, rr, sheenP);
         ring(cv, b, rr, 3f * density, lensP);
         ring(cv, b, rr, 1.5f * density, shadeP);

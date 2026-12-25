@@ -34,7 +34,7 @@ final class Glass {
 
     static float blurDp(Context c) {
         int l = Store.glassLevel(c);
-        return l <= 0 ? 2.5f : l == 1 ? 4f : 6f;
+        return l <= 0 ? 3f : l == 1 ? 4f : 6f;
     }
 
     static Activity activity(Context c) {
@@ -47,7 +47,7 @@ final class Glass {
 
     static int panelFill(Context c) {
         boolean night = Appearance.isNight(c);
-        if (enabled(c)) return night ? 0x992A2A2C : 0xA6FFFFFF;
+        if (enabled(c)) return night ? 0x66121212 : 0x80FFFFFF;
         return night ? 0xF01C1C1E : 0xF2FFFFFF;
     }
 
@@ -71,6 +71,7 @@ final class Glass {
     static GlassView panel(Context c, float radiusDp, int fill) {
         GlassView v = new GlassView(c);
         v.setCorner(Ui.dpf(c, radiusDp));
+        v.setEdgeNight(Appearance.isNight(c));
         v.setTint(fill);
         v.setElevation(Ui.dpf(c, 6));
         setup(c, v);

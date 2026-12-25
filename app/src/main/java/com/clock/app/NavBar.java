@@ -116,6 +116,7 @@ final class NavBar {
         this.cb = cb;
         bar = new Bar(a);
         bar.setCorner(Ui.dpf(a, 100));
+        bar.setEdgeNight(Appearance.isNight(a));
         bar.setTint(Glass.panelFill(a));
         bar.setElevation(0f);
         bar.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
