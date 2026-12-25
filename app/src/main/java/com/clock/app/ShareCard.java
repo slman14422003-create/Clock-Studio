@@ -953,7 +953,7 @@ final class ShareCard {
     }
 
     private static void styleChip(Activity a, TextView c, boolean on) {
-        c.setBackground(Ui.rect(Ui.color(a, on ? R.color.accent : R.color.neutral_soft), Ui.dpf(a, 100)));
+        c.setBackground(Ui.rect(Ui.color(a, on ? R.color.glass_primary : R.color.neutral_soft), Ui.dpf(a, 100)));
         c.setTextColor(Ui.color(a, on ? R.color.on_accent : R.color.text_primary));
     }
 

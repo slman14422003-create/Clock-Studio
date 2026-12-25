@@ -104,8 +104,12 @@ public abstract class BaseActivity extends AppCompatActivity {
         int t = themeOverride();
         if (t != 0) setTheme(t);
         GlassEngine.init(this);
-        GlassEngine.setQuality(Store.glassLevel(this) >= 1 ? GlassEngine.QUALITY_FULL : GlassEngine.QUALITY_LIGHT);
+        GlassEngine.setQuality(Store.glassLevel(this) >= 2 ? GlassEngine.QUALITY_FULL : GlassEngine.QUALITY_LIGHT);
         super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= 34 && transition() != ZOOM) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, R.anim.modal_in, R.anim.modal_under);
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, R.anim.modal_back, R.anim.modal_out);
+        }
     }
 
     /** iOS inset-grouped screens sit on grey in day mode; the window follows so no white strip shows. */
@@ -197,7 +201,7 @@ public abstract class BaseActivity extends AppCompatActivity {
     public void finish() {
         super.finish();
         int k = transition();
-        if (k == SHEET) overridePendingTransition(R.anim.sheet_close_enter, R.anim.sheet_close_exit);
+        if (k != ZOOM && Build.VERSION.SDK_INT < 34) overridePendingTransition(R.anim.modal_back, R.anim.modal_out);
         else if (k == ZOOM) overridePendingTransition(R.anim.hold_close, R.anim.viewer_close_exit);
     }
 }

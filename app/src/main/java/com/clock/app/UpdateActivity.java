@@ -94,7 +94,7 @@ public class UpdateActivity extends BaseActivity {
         btn.setTextSize(17);
         btn.setTypeface(Ui.medium());
         btn.setTextColor(0xFFFFFFFF);
-        btn.setBackground(Ui.rect(Ui.color(this, R.color.accent), Ui.dpf(this, 100)));
+        btn.setBackground(Ui.rect(Ui.color(this, R.color.glass_primary), Ui.dpf(this, 100)));
         btn.setMinHeight(Ui.dp(this, 50));
         btn.setPadding(Ui.dp(this, 22), 0, Ui.dp(this, 22), 0);
         btn.setOnClickListener(v -> onButton());

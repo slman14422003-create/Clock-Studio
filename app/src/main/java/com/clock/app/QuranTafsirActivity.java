@@ -4,9 +4,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -103,21 +101,19 @@ public class QuranTafsirActivity extends BaseActivity {
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         c.setPadding(Ui.dp(this, 20), Ui.dp(this, 22), Ui.dp(this, 20), Ui.dp(this, 18));
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF12906B, 0xFF0B3D4A});
-        g.setCornerRadius(Ui.dpf(this, 22));
-        c.setBackground(g);
+        c.setBackground(Glass.card(this, 22));
         verse = new TextView(this);
         verse.setTypeface(face);
         verse.setTextSize(26);
         verse.setLineSpacing(0f, 1.5f);
-        verse.setTextColor(Color.WHITE);
+        verse.setTextColor(Ui.color(this, R.color.text_primary));
         verse.setGravity(Gravity.CENTER);
         verse.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         verse.setTextIsSelectable(true);
         c.addView(verse, new LinearLayout.LayoutParams(-1, -2));
         ref = new TextView(this);
         ref.setTextSize(14);
-        ref.setTextColor(0xCCFFFFFF);
+        ref.setTextColor(Ui.color(this, R.color.text_secondary));
         ref.setTypeface(Ui.medium());
         ref.setGravity(Gravity.CENTER);
         ref.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
@@ -154,7 +150,7 @@ public class QuranTafsirActivity extends BaseActivity {
     private void styleChips() {
         for (int i = 0; i < chipViews.length; i++) {
             boolean on = i == edition;
-            chipViews[i].setBackground(Ui.rect(Ui.color(this, on ? R.color.accent : R.color.neutral_soft), Ui.dpf(this, 100)));
+            chipViews[i].setBackground(Ui.rect(Ui.color(this, on ? R.color.glass_primary : R.color.neutral_soft), Ui.dpf(this, 100)));
             chipViews[i].setTextColor(Ui.color(this, on ? R.color.on_accent : R.color.text_primary));
         }
     }
@@ -217,9 +213,9 @@ public class QuranTafsirActivity extends BaseActivity {
 
     private void styleModes() {
         boolean off = QuranTafsir.offlineOnly(this);
-        modeAuto.setBackground(Ui.rect(Ui.color(this, !off ? R.color.accent : R.color.neutral_soft), Ui.dpf(this, 100)));
+        modeAuto.setBackground(Ui.rect(Ui.color(this, !off ? R.color.glass_primary : R.color.neutral_soft), Ui.dpf(this, 100)));
         modeAuto.setTextColor(Ui.color(this, !off ? R.color.on_accent : R.color.text_primary));
-        modeOff.setBackground(Ui.rect(Ui.color(this, off ? R.color.accent : R.color.neutral_soft), Ui.dpf(this, 100)));
+        modeOff.setBackground(Ui.rect(Ui.color(this, off ? R.color.glass_primary : R.color.neutral_soft), Ui.dpf(this, 100)));
         modeOff.setTextColor(Ui.color(this, off ? R.color.on_accent : R.color.text_primary));
     }
 

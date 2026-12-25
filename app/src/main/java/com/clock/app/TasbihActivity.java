@@ -271,7 +271,7 @@ public class TasbihActivity extends BaseActivity {
     private TextView optChip(int label, boolean on, View.OnClickListener click) {
         TextView t = Ui.chipView(this, getString(label), click);
         if (on) {
-            t.setBackground(Ui.rect(Ui.color(this, R.color.accent), Ui.dpf(this, 100)));
+            t.setBackground(Ui.rect(Ui.color(this, R.color.glass_primary), Ui.dpf(this, 100)));
             t.setTextColor(0xFFFFFFFF);
         }
         return t;
@@ -350,7 +350,7 @@ public class TasbihActivity extends BaseActivity {
                 Anim.popIn(phraseTv);
             });
             if (i == phrase) {
-                chip.setBackground(Ui.rect(Ui.color(this, R.color.accent), Ui.dpf(this, 100)));
+                chip.setBackground(Ui.rect(Ui.color(this, R.color.glass_primary), Ui.dpf(this, 100)));
                 chip.setTextColor(0xFFFFFFFF);
             }
             phraseRow.addView(chip);
@@ -374,7 +374,7 @@ public class TasbihActivity extends BaseActivity {
                 sync(false, false);
             });
             if (tg == target) {
-                chip.setBackground(Ui.rect(Ui.color(this, R.color.accent), Ui.dpf(this, 100)));
+                chip.setBackground(Ui.rect(Ui.color(this, R.color.glass_primary), Ui.dpf(this, 100)));
                 chip.setTextColor(0xFFFFFFFF);
             }
             ((LinearLayout.LayoutParams) chip.getLayoutParams()).setMarginStart(Ui.dp(this, 4));

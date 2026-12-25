@@ -250,7 +250,18 @@ public class QuranReaderActivity extends BaseActivity {
         setContentView(root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             androidx.core.graphics.Insets s = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(s.left, s.top, s.right, s.bottom);
+            main.setPadding(s.left, s.top, s.right, s.bottom);
+            for (int i = 1; i < root.getChildCount(); i++) {
+                View child = root.getChildAt(i);
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) child.getLayoutParams();
+                int[] base = (int[]) child.getTag(R.id.tag_pad_base);
+                if (base == null) {
+                    base = new int[]{lp.leftMargin, lp.topMargin, lp.rightMargin, lp.bottomMargin};
+                    child.setTag(R.id.tag_pad_base, base);
+                }
+                lp.setMargins(base[0] + s.left, base[1] + s.top, base[2] + s.right, base[3] + s.bottom);
+                child.setLayoutParams(lp);
+            }
             return insets;
         });
 
@@ -338,7 +349,7 @@ public class QuranReaderActivity extends BaseActivity {
     }
 
     private void styleChip(TextView c, boolean on) {
-        c.setBackground(Ui.rect(Ui.color(this, on ? R.color.accent : R.color.neutral_soft), Ui.dpf(this, 100)));
+        c.setBackground(Ui.rect(Ui.color(this, on ? R.color.glass_primary : R.color.neutral_soft), Ui.dpf(this, 100)));
         c.setTextColor(Ui.color(this, on ? R.color.on_accent : R.color.text_primary));
     }
 
@@ -429,7 +440,7 @@ public class QuranReaderActivity extends BaseActivity {
         b.setOrientation(LinearLayout.VERTICAL);
         b.setGravity(Gravity.CENTER);
         int fg = Ui.color(this, primary ? R.color.on_accent : R.color.text_primary);
-        b.setBackground(Ui.rect(Ui.color(this, primary ? R.color.accent : R.color.neutral_soft), Ui.dpf(this, 18)));
+        b.setBackground(Ui.rect(Ui.color(this, primary ? R.color.glass_primary : R.color.neutral_soft), Ui.dpf(this, 18)));
         ImageView ic = new ImageView(this);
         ic.setImageResource(icon);
         ic.setImageTintList(ColorStateList.valueOf(fg));

@@ -477,7 +477,7 @@ final class Ui {
     /** Opens a screen as an iOS bottom sheet. */
     static void openSheet(Activity a, Intent i) {
         a.startActivity(i);
-        a.overridePendingTransition(R.anim.sheet_open_enter, R.anim.sheet_open_exit);
+        a.overridePendingTransition(R.anim.modal_in, R.anim.modal_under);
     }
 
     /** Opens a screen with the soft iOS zoom (full-screen viewers such as StandBy). */

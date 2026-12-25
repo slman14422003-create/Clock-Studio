@@ -109,7 +109,9 @@ public class QuranActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (loaded) rebuild();
+        if (loaded) getWindow().getDecorView().postDelayed(() -> {
+            if (!isFinishing() && !isDestroyed()) rebuild();
+        }, 540);
     }
 
     private LinearLayout.LayoutParams margins(int l, int t, int r, int bt) {
@@ -590,7 +592,7 @@ public class QuranActivity extends BaseActivity {
         b.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         b.setMaxLines(2);
         b.setTextColor(Ui.color(this, primary ? R.color.on_accent : R.color.text_primary));
-        b.setBackground(Ui.rect(Ui.color(this, primary ? R.color.accent : R.color.neutral_soft), Ui.dpf(this, 16)));
+        b.setBackground(Ui.rect(Ui.color(this, primary ? R.color.glass_primary : R.color.neutral_soft), Ui.dpf(this, 16)));
         b.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
         Ui.press(this, b);
         b.setOnClickListener(click);
