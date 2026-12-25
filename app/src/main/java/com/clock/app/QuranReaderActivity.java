@@ -191,7 +191,8 @@ public class QuranReaderActivity extends BaseActivity {
         main.setOrientation(LinearLayout.VERTICAL);
         glassSrc = new GlassSource(this);
         glassSrc.setBackgroundColor(Ui.color(this, R.color.bg_group));
-        glassSrc.addView(new AuroraView(this), new FrameLayout.LayoutParams(-1, -1));
+        glassSrc.setSampling(Glass.enabled(this));
+        if (Glass.enabled(this)) glassSrc.addView(new AuroraView(this), new FrameLayout.LayoutParams(-1, -1));
         glassSrc.addView(main, new FrameLayout.LayoutParams(-1, -1));
         root.addView(glassSrc, new FrameLayout.LayoutParams(-1, -1));
 

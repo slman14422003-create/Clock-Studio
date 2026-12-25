@@ -136,11 +136,11 @@ final class Store {
 
     /** Liquid Glass look (blur, translucent surfaces, live backdrop). */
     static boolean glass(Context c) {
-        return p(c).getBoolean("glass", true);
+        return p(c).getBoolean("glass_v2", false);
     }
 
     static void setGlass(Context c, boolean v) {
-        p(c).edit().putBoolean("glass", v).apply();
+        p(c).edit().putBoolean("glass_v2", v).apply();
     }
 
     /** Blur strength: 0 soft, 1 normal, 2 strong. */

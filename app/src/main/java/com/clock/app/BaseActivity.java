@@ -129,7 +129,8 @@ public abstract class BaseActivity extends AppCompatActivity {
         target = new GlassSource(this);
         target.setBackgroundColor(Ui.color(this, R.color.bg_group));
         final FrameLayout holder = new FrameLayout(this);
-        target.addView(new AuroraView(this), new FrameLayout.LayoutParams(-1, -1));
+        target.setSampling(Glass.enabled(this));
+        if (Glass.enabled(this)) target.addView(new AuroraView(this), new FrameLayout.LayoutParams(-1, -1));
         holder.addView(view, new FrameLayout.LayoutParams(-1, -1));
         target.addView(holder, new FrameLayout.LayoutParams(-1, -1));
         host.addView(target, new FrameLayout.LayoutParams(-1, -1));
