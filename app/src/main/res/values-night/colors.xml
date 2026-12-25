@@ -36,4 +36,5 @@
     <color name="glass_tint">#2EFFFFFF</color>
     <color name="glass_rim">#FFFFFFFF</color>
     <color name="glass_base">#000000</color>
+    <color name="glass_primary">#40FFFFFF</color>
 </resources>
