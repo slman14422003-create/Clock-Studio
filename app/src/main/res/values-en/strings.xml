@@ -488,6 +488,7 @@
     <string name="upd_err_net">Could not reach GitHub. Check your connection and try again</string>
     <string name="upd_err_none">No release has been published yet</string>
     <string name="upd_err_verify">The file failed its integrity check, please try again</string>
+    <string name="upd_err_signer">The installed app was signed with a different key than the release. Back up your data, uninstall, then install the latest GitHub release once.</string>
     <string name="upd_err_install">Could not open the package installer</string>
     <string name="upd_no_apk">This release has no APK file yet</string>
     <string name="upd_perm_title">Allow installing</string>
@@ -546,7 +547,7 @@
     <string name="tasbih_opt_vol">Volume keys count</string>
     <string name="tasbih_opt_keep">Keep screen on</string>
     <string name="quran_bg">Reading background</string>
-    <string name="quran_bg_auto">Automatic (theme)</string>
+    <string name="quran_bg_auto">App background</string>
     <string name="quran_bg_paper">Warm paper</string>
     <string name="quran_bg_deep">Deep black</string>
     <string name="quran_goto_surah">Go to surah</string>

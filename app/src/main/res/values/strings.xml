@@ -488,6 +488,7 @@
     <string name="upd_err_net">تعذّر الاتصال بـ GitHub، تحقق من الإنترنت وأعد المحاولة</string>
     <string name="upd_err_none">لا يوجد إصدار منشور بعد</string>
     <string name="upd_err_verify">فشل التحقق من سلامة الملف، أعد المحاولة</string>
+    <string name="upd_err_signer">النسخة المثبتة موقّعة بمفتاح مختلف عن الإصدار المنشور. خذ نسخة احتياطية من بياناتك، ثم احذف التطبيق وثبّت الإصدار الأخير من GitHub مرة واحدة.</string>
     <string name="upd_err_install">تعذّر فتح مثبّت التطبيقات</string>
     <string name="upd_no_apk">الإصدار لا يحتوي ملف APK بعد</string>
     <string name="upd_perm_title">السماح بالتثبيت</string>
@@ -546,7 +547,7 @@
     <string name="tasbih_opt_vol">أزرار الصوت للعدّ</string>
     <string name="tasbih_opt_keep">إبقاء الشاشة مضاءة</string>
     <string name="quran_bg">خلفية القراءة</string>
-    <string name="quran_bg_auto">تلقائي حسب الثيم</string>
+    <string name="quran_bg_auto">خلفية التطبيق</string>
     <string name="quran_bg_paper">ورقي دافئ</string>
     <string name="quran_bg_deep">أسود عميق</string>
     <string name="quran_goto_surah">الانتقال إلى سورة</string>
