@@ -11,7 +11,7 @@
 ## سياسة الخصوصية
 يرجى قراءتها والالتزام بها.
 - إعداداتك وعلاماتك تُحفظ على جهازك.
-- يتصل التطبيق بالإنترنت لجلب المحتوى والصوت ومواقيت الصلاة والتحديثات من: alquran.cloud، quran.com، everyayah.com، aladhan.com، jsDelivr، ويكيبيديا، ويكي الاقتباس، GitHub. وهذه الخدمات ترى عنوان IP الخاص بك ولها سياساتها.
+- يتصل التطبيق بالإنترنت لجلب المحتوى والصوت ومواقيت الصلاة والتحديثات من: alquran.cloud، quran.com، everyayah.com، aladhan.com، jsDelivr، hisnmuslim.com، ويكيبيديا، ويكي الاقتباس، GitHub. وهذه الخدمات ترى عنوان IP الخاص بك ولها سياساتها.
 - الموقع التقريبي يُستخدم لمواقيت الصلاة، ويمكنك رفض الإذن.
 
 ## تنبيه
@@ -32,7 +32,7 @@
 ## Privacy policy
 Please read and follow it.
 - Settings and bookmarks are stored on your device.
-- The app goes online for content, audio, prayer times and updates (alquran.cloud, quran.com, everyayah.com, aladhan.com, jsDelivr, Wikipedia, Wikiquote, GitHub). These services see your IP address and have their own policies.
+- The app goes online for content, audio, prayer times and updates (alquran.cloud, quran.com, everyayah.com, aladhan.com, jsDelivr, hisnmuslim.com, Wikipedia, Wikiquote, GitHub). These services see your IP address and have their own policies.
 - Approximate location is used for prayer times; you may deny it.
 
 ## Note

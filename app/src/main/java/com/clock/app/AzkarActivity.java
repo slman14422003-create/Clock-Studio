@@ -1,84 +1,227 @@
 package com.clock.app;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
+import android.content.*;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.Editable;
-import android.text.TextWatcher;
+import android.text.*;
+import android.view.*;
 import android.widget.*;
+import androidx.activity.OnBackPressedCallback;
 import org.json.*;
 import java.io.*;
 import java.net.*;
 import java.util.*;
 
 public class AzkarActivity extends BaseActivity {
-    private static final String ADHKAR = "https://cdn.jsdelivr.net/gh/rn0x/Adhkar-json@main/adhkar.json";
+    private static final String HISN = "https://www.hisnmuslim.com/api/ar/husn_ar.json";
     private static final String HADITH = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/";
-    private final String[] tabs = {"أذكار الصباح", "أذكار المساء", "أدعية", "الجمعة", "البخاري", "مسلم", "الأربعون النووية", "الإمام علي", "أبو بكر الصديق", "عمر بن الخطاب", "عثمان بن عفان", "الحسن بن علي", "الحسين بن علي", "جعفر الصادق"};
-    private final ArrayList<String> all = new ArrayList<>(), shown = new ArrayList<>();
-    private ArrayAdapter<String> adapter;
+
+    private static class Item {
+        final String text, url;
+        Item(String text, String url) { this.text = text; this.url = url; }
+    }
+
+    interface Job { List<Item> run() throws Exception; }
+
+    private final ArrayList<Item> all = new ArrayList<>(), shown = new ArrayList<>();
+    private ArrayAdapter<Item> adapter;
     private EditText search;
-    private int tab, request;
+    private boolean duas, chapters, inside;
+    private int request;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        useGroupedBackground();
+        duas = getIntent().getBooleanExtra("duas", false);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setFitsSystemWindows(true);
-        root.setLayoutDirection(LinearLayout.LAYOUT_DIRECTION_RTL);
-        LinearLayout row = new LinearLayout(this);
-        for (int i = 0; i < tabs.length; i++) {
-            final int n = i;
-            boolean isDua = i == 2 || i == 3;
-            if (isDua != getIntent().getBooleanExtra("duas", false)) continue;
-            row.addView(Ui.chipView(this, tabs[i], v -> open(n)));
-        }
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.addView(row);
-        root.addView(hs);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        Header hd = new Header(this, getString(duas ? R.string.quran_duas : R.string.quran_adhkar));
+        hd.addView(Ui.iconButton(this, R.drawable.ic_back, R.string.back, false, v -> back()), 0,
+                new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        root.addView(hd);
+
         search = new EditText(this);
-        search.setHint("بحث (أو اكتب اسم شخصية واضغط زر البحث)");
+        search.setHint("ابحث: السفر، النوم، المطر...");
         search.setSingleLine(true);
         search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
-        search.setOnEditorActionListener((v, a, e) -> {
-            String q = v.getText().toString().trim();
-            if (!q.isEmpty() && shown.isEmpty() && !getIntent().getBooleanExtra("duas", false)) {
-                search.setText("");
-                person(q);
-            }
-            return true;
-        });
+        search.setTextColor(Ui.color(this, R.color.text_primary));
+        search.setHintTextColor(Ui.color(this, R.color.text_secondary));
+        search.setBackground(Glass.card(this, 18));
+        search.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int c, int d) {}
             public void onTextChanged(CharSequence s, int a, int c, int d) { filter(); }
             public void afterTextChanged(Editable e) {}
         });
-        root.addView(search);
-        Button more = new Button(this);
-        more.setText("تحميل المزيد من الأحاديث");
-        more.setOnClickListener(v -> { if (tab == 4 || tab == 5) open(tab); });
-        root.addView(more);
+        search.setOnEditorActionListener((v, a, e) -> {
+            gather();
+            return true;
+        });
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+        sl.setMargins(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 8));
+        root.addView(search, sl);
+
+        if (!duas) {
+            LinearLayout row = new LinearLayout(this);
+            row.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 8));
+            row.addView(Ui.chipView(this, "حصن المسلم", v -> openChapters()));
+            row.addView(Ui.chipView(this, "البخاري", v -> hadith("ara-bukhari/sections/" + (1 + new Random().nextInt(97)))));
+            row.addView(Ui.chipView(this, "مسلم", v -> hadith("ara-muslim/sections/" + (1 + new Random().nextInt(56)))));
+            row.addView(Ui.chipView(this, "النووية", v -> hadith("ara-nawawi")));
+            row.addView(Ui.chipView(this, "الأقوال والسير", v -> choosePerson()));
+            HorizontalScrollView hs = new HorizontalScrollView(this);
+            hs.setHorizontalScrollBarEnabled(false);
+            hs.addView(row);
+            root.addView(hs);
+        }
+
         ListView list = new ListView(this);
-        adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, shown) {
-            public android.view.View getView(int p, android.view.View c, android.view.ViewGroup g) {
-                TextView t = (TextView) super.getView(p, c, g);
+        list.setDivider(null);
+        list.setDividerHeight(Ui.dp(this, 8));
+        list.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 16));
+        list.setClipToPadding(false);
+        adapter = new ArrayAdapter<Item>(this, 0, shown) {
+            public View getView(int p, View c, ViewGroup g) {
+                TextView t = c != null ? (TextView) c : new TextView(AzkarActivity.this);
+                t.setText(shown.get(p).text);
+                t.setTextSize(shown.get(p).url == null ? 19 : 16);
+                t.setTypeface(Ui.medium());
+                t.setLineSpacing(0, 1.3f);
                 t.setTextColor(Ui.color(AzkarActivity.this, R.color.text_primary));
-                t.setTextSize(18);
+                t.setBackground(Glass.card(AzkarActivity.this, 18));
+                int d = Ui.dp(AzkarActivity.this, 16);
+                t.setPadding(d, d, d, d);
                 return t;
             }
         };
         list.setAdapter(adapter);
         list.setOnItemClickListener((p, v, i, id) -> {
-            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("", shown.get(i)));
-            Toast.makeText(this, "تم النسخ", Toast.LENGTH_SHORT).show();
+            Item it = shown.get(i);
+            if (it.url != null) {
+                inside = true;
+                search.setText("");
+                load(() -> chapter(it));
+            } else {
+                ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("", it.text));
+                Ui.toast(this, "تم النسخ");
+            }
         });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
-        boolean duas = getIntent().getBooleanExtra("duas", false);
-        more.setVisibility(duas ? android.view.View.GONE : android.view.View.VISIBLE);
-        open(duas ? 2 : 0);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() { back(); }
+        });
+        openChapters();
+    }
+
+    private void back() {
+        if (inside) openChapters();
+        else finish();
+    }
+
+    private void openChapters() {
+        inside = false;
+        chapters = true;
+        search.setText("");
+        load(() -> {
+            JSONObject o = json(HISN);
+            JSONArray a = o.getJSONArray(o.keys().next());
+            List<Item> out = new ArrayList<>();
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject c = a.getJSONObject(i);
+                String title = c.getString("TITLE");
+                if (title.contains("دعاء") == duas)
+                    out.add(new Item(title, c.getString("TEXT").replace("http://", "https://")));
+            }
+            return out;
+        });
+    }
+
+    private List<Item> chapter(Item it) throws Exception {
+        JSONObject o = json(it.url);
+        JSONArray a = o.getJSONArray(o.keys().next());
+        List<Item> out = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject z = a.getJSONObject(i);
+            out.add(new Item(it.text + "\n\n" + z.getString("ARABIC_TEXT") + "\n\nالتكرار: " + z.optInt("REPEAT", 1), null));
+        }
+        return out;
+    }
+
+    private void gather() {
+        if (!chapters || inside || search.length() == 0) return;
+        final List<Item> found = new ArrayList<>(shown.subList(0, Math.min(15, shown.size())));
+        if (found.isEmpty() || found.get(0).url == null) return;
+        inside = true;
+        search.setText("");
+        load(() -> {
+            List<Item> out = new ArrayList<>();
+            for (Item it : found) out.addAll(chapter(it));
+            return out;
+        });
+    }
+
+    private void hadith(String path) {
+        inside = false;
+        chapters = false;
+        search.setText("");
+        load(() -> {
+            JSONArray a = json(HADITH + path + ".json").getJSONArray("hadiths");
+            List<Item> out = new ArrayList<>();
+            for (int i = 0; i < a.length(); i++) {
+                String t = a.getJSONObject(i).optString("text");
+                if (!t.isEmpty()) out.add(new Item(t, null));
+            }
+            return out;
+        });
+    }
+
+    private static final String[] PEOPLE = {"أبو بكر الصديق", "عمر بن الخطاب", "عثمان بن عفان", "علي بن أبي طالب",
+            "فاطمة الزهراء", "عائشة بنت أبي بكر", "الحسن بن علي", "الحسين بن علي", "علي زين العابدين", "محمد الباقر",
+            "جعفر الصادق", "موسى الكاظم", "علي الرضا", "محمد الجواد", "علي الهادي", "الحسن العسكري", "محمد المهدي",
+            "أبو حنيفة النعمان", "مالك بن أنس", "الشافعي", "أحمد بن حنبل"};
+
+    private void choosePerson() {
+        final String[] names = new String[PEOPLE.length + 1];
+        names[0] = "الكل";
+        System.arraycopy(PEOPLE, 0, names, 1, PEOPLE.length);
+        new Dlg(this).setItems(names, (d, w) -> {
+            inside = false;
+            chapters = false;
+            search.setText("");
+            load(() -> {
+                List<Item> out = new ArrayList<>();
+                if (w == 0) {
+                    for (String n : PEOPLE) {
+                        try {
+                            lines(json("https://ar.wikiquote" + query(n)), n + ":\n", out);
+                        } catch (Exception ignored) {
+                        }
+                    }
+                } else {
+                    for (String site : new String[]{"wikiquote", "wikipedia"}) {
+                        try {
+                            lines(json("https://ar." + site + query(names[w])), names[w] + (site.equals("wikiquote") ? " (قول منسوب):\n" : " (سيرة):\n"), out);
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+                return out;
+            });
+        }).show();
+    }
+
+    private static String query(String name) {
+        return ".org/w/api.php?action=query&format=json&redirects=1&prop=extracts&explaintext=1&titles=" + Uri.encode(name);
+    }
+
+    private static void lines(JSONObject o, String tag, List<Item> out) throws JSONException {
+        JSONObject pages = o.getJSONObject("query").getJSONObject("pages");
+        for (String l : pages.getJSONObject(pages.keys().next()).optString("extract").split("\n"))
+            if (l.trim().length() > 25 && !l.startsWith("=")) out.add(new Item(tag + l.trim(), null));
     }
 
     private static String bare(String s) {
@@ -88,85 +231,27 @@ public class AzkarActivity extends BaseActivity {
     private void filter() {
         String q = bare(search.getText().toString().trim());
         shown.clear();
-        for (String s : all) if (bare(s).contains(q)) shown.add(s);
-        adapter.notifyDataSetChanged();
+        for (Item it : all) if (bare(it.text).contains(q)) shown.add(it);
+        if (adapter != null) adapter.notifyDataSetChanged();
     }
 
-    private void open(int n) {
-        tab = n;
-        if (n == 3) {
-            ++request;
-            show(Arrays.asList("أكثروا من الصلاة على النبي: اللهم صل على محمد وعلى آل محمد", "ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار", "قراءة سورة الكهف", "تحرَّ ساعة الإجابة وادعُ فيها، وخاصة آخر ساعة بعد العصر"));
-        } else if (n < 3) {
-            load(ADHKAR, body -> {
-                List<String> out = new ArrayList<>();
-                JSONArray a = new JSONArray(body);
-                for (int i = 0; i < a.length(); i++) {
-                    String cat = a.getJSONObject(i).getString("category");
-                    boolean ok = n == 0 ? cat.contains("الصباح") : n == 1 ? cat.contains("المساء") : !cat.contains("الصباح") && !cat.contains("المساء");
-                    if (!ok) continue;
-                    JSONArray items = a.getJSONObject(i).getJSONArray("array");
-                    for (int k = 0; k < items.length(); k++) {
-                        JSONObject o = items.getJSONObject(k);
-                        out.add((n == 2 ? "【" + cat + "】\n" : "") + o.getString("text") + "\n× " + o.optInt("count", 1));
-                    }
-                }
-                return out;
-            });
-        } else if (n < 7) {
-            Random r = new Random();
-            String url = n == 4 ? "ara-bukhari/sections/" + (1 + r.nextInt(97)) : n == 5 ? "ara-muslim/sections/" + (1 + r.nextInt(56)) : "ara-nawawi";
-            load(HADITH + url + ".json", body -> {
-                List<String> out = new ArrayList<>();
-                JSONArray a = new JSONObject(body).getJSONArray("hadiths");
-                for (int i = 0; i < a.length(); i++) {
-                    String t = a.getJSONObject(i).optString("text");
-                    if (!t.isEmpty()) out.add(t);
-                }
-                return out;
-            });
-        } else person(n == 7 ? "علي بن أبي طالب" : tabs[n]);
-    }
-
-    private void person(String name) {
-        List<String> out = new ArrayList<>();
-        String q = ".org/w/api.php?action=query&format=json&redirects=1&prop=extracts&explaintext=1&titles=" + Uri.encode(name);
-        load("https://ar.wikiquote" + q, body -> {
-            lines(body, "【قول منسوب】 ", out);
-            try {
-                lines(fetch("https://ar.wikipedia" + q), "【سيرة وأحداث】 ", out);
-            } catch (IOException ignored) {
-            }
-            return out;
-        });
-    }
-
-    private static void lines(String body, String tag, List<String> out) throws JSONException {
-        JSONObject pages = new JSONObject(body).getJSONObject("query").getJSONObject("pages");
-        String text = pages.getJSONObject(pages.keys().next()).optString("extract");
-        for (String l : text.split("\n"))
-            if (l.trim().length() > 25 && !l.startsWith("=")) out.add(tag + l.trim());
-    }
-
-    interface Parser { List<String> parse(String body) throws Exception; }
-
-    private void load(String url, Parser parser) {
+    private void load(Job job) {
         final int id = ++request;
-        show(Collections.singletonList("جارٍ التحميل..."));
+        show(Collections.singletonList(new Item("جارٍ التحميل...", null)));
         new Thread(() -> {
-            List<String> result;
+            List<Item> result;
             try {
-                result = parser.parse(fetch(url));
-                if (result.isEmpty()) result = Collections.singletonList("لا توجد نتائج");
+                result = job.run();
+                if (result.isEmpty()) result = Collections.singletonList(new Item("لا توجد نتائج", null));
             } catch (Exception e) {
-                result = Collections.singletonList("تعذر التحميل، تحقق من الإنترنت");
+                result = Collections.singletonList(new Item("تعذر التحميل، تحقق من الإنترنت", null));
             }
-            final List<String> r = result;
+            final List<Item> r = result;
             runOnUiThread(() -> { if (id == request) show(r); });
         }).start();
     }
 
-    private String fetch(String url) throws IOException {
+    private JSONObject json(String url) throws Exception {
         File cache = new File(getCacheDir(), "azkar_" + url.hashCode());
         if (!cache.exists()) {
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
@@ -178,16 +263,18 @@ public class AzkarActivity extends BaseActivity {
                 byte[] buf = new byte[8192];
                 for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
             }
-            try (FileOutputStream f = new FileOutputStream(cache)) {
-                f.write(out.toByteArray());
+            String body = out.toString("UTF-8").replace("\uFEFF", "");
+            new JSONObject(body);
+            try (OutputStream f = new FileOutputStream(cache)) {
+                f.write(body.getBytes("UTF-8"));
             }
         }
         try (Scanner s = new Scanner(cache, "UTF-8")) {
-            return s.useDelimiter("\\A").next();
+            return new JSONObject(s.useDelimiter("\\A").next());
         }
     }
 
-    private void show(List<String> items) {
+    private void show(List<Item> items) {
         all.clear();
         all.addAll(items);
         filter();
