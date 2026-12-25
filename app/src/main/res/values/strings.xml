@@ -740,4 +740,6 @@
     <string name="qibla_calibrate_hint">قف باتجاه قبلة معروفة (محراب مسجد أو بوصلة موثوقة) ثم اضغط الزر ليتعلّم التطبيق الفرق ويصحّح البوصلة. «إعادة الضبط» تلغي التصحيح.</string>
     <string name="qibla_calibrate_done">تم حفظ التصحيح</string>
     <string name="qibla_calibrate_wait">حرّك الهاتف قليلًا ثم أعد المحاولة</string>
+    <string name="quran_adhkar">الأذكار</string>
+    <string name="quran_duas">الأدعية</string>
 </resources>

@@ -740,4 +740,6 @@
     <string name="qibla_calibrate_hint">Face a Qibla you trust (a mosque mihrab or a reliable compass), then tap the button so the app learns the difference and corrects the compass. “Reset” removes the correction.</string>
     <string name="qibla_calibrate_done">Correction saved</string>
     <string name="qibla_calibrate_wait">Move the phone a little, then try again</string>
+    <string name="quran_adhkar">Adhkar</string>
+    <string name="quran_duas">Duas</string>
 </resources>
