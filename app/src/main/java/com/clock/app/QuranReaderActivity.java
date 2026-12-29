@@ -192,7 +192,6 @@ public class QuranReaderActivity extends BaseActivity {
         glassSrc = new GlassSource(this);
         glassSrc.setBackgroundColor(Ui.color(this, R.color.bg_group));
         glassSrc.setSampling(Glass.enabled(this));
-        if (Glass.enabled(this)) glassSrc.addView(new AuroraView(this), new FrameLayout.LayoutParams(-1, -1));
         glassSrc.addView(main, new FrameLayout.LayoutParams(-1, -1));
         root.addView(glassSrc, new FrameLayout.LayoutParams(-1, -1));
 
@@ -1034,7 +1033,11 @@ public class QuranReaderActivity extends BaseActivity {
     }
 
     private android.graphics.drawable.Drawable pageBackground() {
-        if (readBg == 0) return Glass.card(this, 22);
+        if (readBg == 0) {
+            GradientDrawable f = Ui.rect(Ui.color(this, R.color.bg), Ui.dpf(this, 10));
+            f.setStroke(Ui.dp(this, 1), Ui.alpha(Ui.color(this, R.color.accent_text), 0x99));
+            return f;
+        }
         GradientDrawable g = Ui.rect(pageBg(), Ui.dpf(this, 22));
         g.setStroke(Ui.hairPx(this), Ui.alpha(pageSub(), 0x28));
         return g;
@@ -1398,7 +1401,9 @@ public class QuranReaderActivity extends BaseActivity {
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(Ui.rect(Ui.color(this, R.color.accent_soft), Ui.dpf(this, 14)));
+        GradientDrawable bb = Ui.rect(Ui.color(this, R.color.accent_soft), Ui.dpf(this, 12));
+        bb.setStroke(Ui.dp(this, 1), Ui.color(this, R.color.accent_text));
+        b.setBackground(bb);
         b.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
         TextView n = new TextView(this);
         n.setText(d.surahTitle(s));
@@ -1445,7 +1450,7 @@ public class QuranReaderActivity extends BaseActivity {
             int st = sb.length();
             sb.append(d.text[k]);
             int mk = sb.length();
-            sb.append(" \uFD3F").append(QuranData.ar(d.num[k])).append("\uFD3E");
+            sb.append("\u00A0\uFD3F").append(QuranData.ar(d.num[k])).append("\uFD3E");
             int en = sb.length();
             sb.append(' ');
             sb.setSpan(new ForegroundColorSpan(marks.contains(k) ? warn : accent), mk, en, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);

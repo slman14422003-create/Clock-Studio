@@ -122,6 +122,8 @@ public class PrayerActivity extends BaseActivity {
         });
     }
 
+    private boolean showSettings;
+
     private void build() {
         col.removeAllViews();
         nextCount = null;
@@ -225,6 +227,14 @@ public class PrayerActivity extends BaseActivity {
                 v -> startActivity(new Intent(this, TasbihActivity.class))), true);
         col.addView(gt);
 
+        LinearLayout toggle = Ui.group(this);
+        Ui.addRow(toggle, Ui.row(this, R.drawable.ic_prayer, R.color.indigo,
+                Lang.isAr() ? "إعدادات الصلاة" : "Prayer settings", showSettings ? "▴" : "▾", false, v -> {
+                    showSettings = !showSettings;
+                    build();
+                }), true);
+        col.addView(toggle);
+        final int settingsFrom = col.getChildCount();
         col.addView(Ui.sectionTitle(this, getString(R.string.sec_location)));
         LinearLayout gl = Ui.group(this);
         String locValue = !g.configured ? "" : g.auto ? getString(R.string.loc_auto) : g.place;
@@ -295,6 +305,9 @@ public class PrayerActivity extends BaseActivity {
             note += "\n" + getString(R.string.prayer_updated, Fmt.date(this, ts, "d MMM, HH:mm"));
         }
         col.addView(Ui.footnote(this, note));
+        if (g.configured && !showSettings) {
+            for (int k = settingsFrom; k < col.getChildCount(); k++) col.getChildAt(k).setVisibility(View.GONE);
+        }
     }
 
     /** Entry to the Quran: a green card that shows where the last reading stopped. */
