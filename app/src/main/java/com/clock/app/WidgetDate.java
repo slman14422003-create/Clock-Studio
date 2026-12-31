@@ -6,13 +6,9 @@ import android.widget.RemoteViews;
 public class WidgetDate extends WBase {
     @Override
     int layout(boolean rtl, WCfg cfg) {
-        return rtl ? R.layout.wl_date_rtl : R.layout.wl_date_ltr;
+        return WLay.of(WLay.DATE, cfg.style, rtl);
     }
 
-    @Override
-    int[][] sizes() {
-        return new int[][]{{R.id.wA1, 15}, {R.id.wP1, 72}, {R.id.wS1, 13}};
-    }
 
     @Override
     int caps() {

@@ -6,7 +6,7 @@ import android.widget.RemoteViews;
 public class WidgetAnalog extends WBase {
     @Override
     int layout(boolean rtl, WCfg cfg) {
-        return cfg.face == 1 ? R.layout.wl_analog_w : cfg.face == 2 ? R.layout.wl_analog_b : R.layout.wl_analog_a;
+        return WLay.ANALOG[Math.max(0, Math.min(2, cfg.style))][Math.max(0, Math.min(2, cfg.face))];
     }
 
     @Override

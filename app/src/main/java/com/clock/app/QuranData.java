@@ -292,6 +292,16 @@ final class QuranData {
         return sp > 0 && norm(x.name.substring(0, sp)).startsWith("سور") ? x.name.substring(sp + 1) : x.name;
     }
 
+    /** A short verse picked from a seed (used by the verse widget for hourly changes and for the "next" button). */
+    int shortVerse(long seed) {
+        int i = (int) Math.floorMod(seed * 2654435761L + 97L, (long) AYAHS);
+        for (int k = 0; k < 600; k++) {
+            int j = (i + k) % AYAHS;
+            if (text[j].length() <= 130) return j;
+        }
+        return i;
+    }
+
     /** Global index of the verse of the day: a verse picked with "suggest a verse" today, otherwise the verse of a special day (Friday, Ramadan...), otherwise a stable pick for the whole day. */
     int dailyVerse() {
         long day = QuranSmart.today();

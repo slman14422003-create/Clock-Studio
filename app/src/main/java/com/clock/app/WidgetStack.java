@@ -7,7 +7,7 @@ import android.widget.RemoteViews;
 public class WidgetStack extends WBase {
     @Override
     int layout(boolean rtl, WCfg cfg) {
-        return rtl ? R.layout.wl_stack_rtl : R.layout.wl_stack_ltr;
+        return WLay.of(WLay.STACK, cfg.style, rtl);
     }
 
     @Override
@@ -15,10 +15,6 @@ public class WidgetStack extends WBase {
         return 1;
     }
 
-    @Override
-    int[][] sizes() {
-        return new int[][]{{R.id.wS1, 13}};
-    }
 
     @Override
     int caps() {
@@ -40,6 +36,7 @@ public class WidgetStack extends WBase {
         timeFormat(rv, R.id.wP1, cfg, c, "h", "HH");
         timeFormat(rv, R.id.wP2, cfg, c, "mm", "mm");
         rv.setViewVisibility(R.id.wS1, cfg.date ? View.VISIBLE : View.GONE);
+        rv.setViewVisibility(R.id.wChip, cfg.date ? View.VISIBLE : View.GONE);
         rv.setTextViewText(R.id.wS1, Fmt.date(c, System.currentTimeMillis(), "EEE d MMM"));
     }
 }

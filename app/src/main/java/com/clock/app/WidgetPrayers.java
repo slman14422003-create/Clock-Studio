@@ -15,7 +15,7 @@ public class WidgetPrayers extends WBase {
 
     @Override
     int layout(boolean rtl, WCfg cfg) {
-        return rtl ? R.layout.wl_prayers_rtl : R.layout.wl_prayers_ltr;
+        return WLay.of(WLay.PRAYERS, cfg.style, rtl);
     }
 
     @Override
@@ -49,11 +49,6 @@ public class WidgetPrayers extends WBase {
         return new int[]{R.id.wS1, R.id.wS2, R.id.wN0, R.id.wN1, R.id.wN2, R.id.wN3, R.id.wN4};
     }
 
-    @Override
-    int[][] sizes() {
-        return new int[][]{{R.id.wS1, 13}, {R.id.wS2, 12}, {R.id.wN0, 12}, {R.id.wN1, 12}, {R.id.wN2, 12}, {R.id.wN3, 12},
-                {R.id.wN4, 12}, {R.id.wH0, 14}, {R.id.wH1, 14}, {R.id.wH2, 14}, {R.id.wH3, 14}, {R.id.wH4, 14}};
-    }
 
     @Override
     void fill(Context c, RemoteViews rv, WCfg cfg) {
@@ -124,7 +119,7 @@ public class WidgetPrayers extends WBase {
         int ac = cfg.accentColor() != 0 ? cfg.accentColor() : defaultAccent(cfg);
         for (int i = 0; i < 5; i++) {
             boolean on = nx != null && PrayerTimes.PRAYERS[i] == nx.idx;
-            rv.setInt(CELLS[i], "setBackgroundResource", on && cfg.pHl == 0 ? R.drawable.wb_cell_on : R.drawable.wb_cell_off);
+            rv.setInt(CELLS[i], "setBackgroundResource", on && cfg.pHl == 0 ? WRes.cellOn(cfg.style) : R.drawable.wb_cell_off);
         }
         if (cfg.pDim) {
             PrayerTimes.Cfg g = PrayerTimes.cfg(c);

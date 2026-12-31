@@ -18,6 +18,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -25,6 +26,7 @@ import android.widget.RemoteViews;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.view.ViewCompat;
@@ -171,6 +173,9 @@ public class WidgetConfigActivity extends BaseActivity {
     private void refreshPreview() {
         holder.removeAllViews();
         try {
+            w.curId = id;
+            w.curW = wDp;
+            w.curH = hDp;
             RemoteViews rv = w.build(getApplicationContext(), cfg);
             android.content.Context pc = new android.view.ContextThemeWrapper(getApplicationContext(), R.style.AppTheme);
             View v = rv.apply(pc, holder);
@@ -192,7 +197,16 @@ public class WidgetConfigActivity extends BaseActivity {
     private void buildControls() {
         int caps = w.caps();
 
-        LinearLayout g = card(R.string.cfg_bg);
+        LinearLayout g = card(R.string.cfg_style);
+        chips(g, new int[]{R.string.cfg_style0, R.string.cfg_style1, R.string.cfg_style2}, () -> cfg.style, i -> {
+            if (cfg.style == i) return;
+            cfg.style = i;
+            cfg.bg = w.styleBg(i);
+            cfg.radius = WCfg.STYLE_RADIUS[i];
+        });
+        caption(g, R.string.cfg_style_hint);
+
+        g = card(R.string.cfg_bg);
         caption(g, R.string.cfg_grad);
         swatchRow(g, 0, WCfg.GRAD_LAST, false, () -> cfg.bg, i -> cfg.bg = i, () -> cfg.customBg);
         caption(g, R.string.cfg_solid);
@@ -211,6 +225,13 @@ public class WidgetConfigActivity extends BaseActivity {
         addSwitch(bd, R.string.cfg_border, () -> cfg.border, on -> cfg.border = on);
         col.addView(bd);
 
+        g = card(R.string.cfg_pattern);
+        chips(g, new int[]{R.string.cfg_pt0, R.string.cfg_pt1, R.string.cfg_pt2, R.string.cfg_pt3}, () -> cfg.pattern, i -> cfg.pattern = i);
+        if ((caps & WBase.TEXT) != 0) {
+            g = card(R.string.cfg_pad);
+            slider(g, 0, 40, () -> cfg.pad < 0 ? 16 : cfg.pad, v -> cfg.pad = v, "dp");
+        }
+
         if ((caps & WBase.TEXT) != 0) {
             g = card(R.string.cfg_text);
             swatchRow(g, 0, WCfg.PALETTE.length, true, () -> cfg.text, i -> cfg.text = i, () -> cfg.customText);
@@ -228,6 +249,8 @@ public class WidgetConfigActivity extends BaseActivity {
         if ((caps & WBase.SIZE) != 0) {
             g = card(R.string.cfg_size);
             slider(g, 70, 150, () -> cfg.sizePct, v -> cfg.sizePct = v, "%");
+            g = card(R.string.cfg_size_sec);
+            slider(g, 70, 150, () -> cfg.sizeSec, v -> cfg.sizeSec = v, "%");
         }
         if ((caps & WBase.FMT) != 0) {
             g = card(R.string.cfg_fmt);
@@ -244,19 +267,97 @@ public class WidgetConfigActivity extends BaseActivity {
             addSwitch(pg, R.string.cfg_pr_dim, () -> cfg.pDim, on -> cfg.pDim = on);
             col.addView(pg);
         }
+        if ((caps & (WBase.DHIKR | WBase.FREQ)) != 0) buildDhikrControls(caps);
         if ((caps & WBase.FACE) != 0) {
             g = card(R.string.cfg_face);
             chips(g, new int[]{R.string.cfg_fc0, R.string.cfg_fc1, R.string.cfg_fc2}, () -> cfg.face, i -> cfg.face = i);
         }
-        if ((caps & (WBase.DATE | WBase.HIJRI)) != 0) {
+        if ((caps & (WBase.DATE | WBase.HIJRI | WBase.ALARMCHIP | WBase.LABEL | WBase.SOURCE)) != 0) {
             col.addView(Ui.sectionTitle(this, getString(R.string.cfg_content)));
             LinearLayout sg = Ui.group(this);
             if ((caps & WBase.DATE) != 0) addSwitch(sg, R.string.cfg_date, () -> cfg.date, on -> cfg.date = on);
             if ((caps & WBase.HIJRI) != 0) addSwitch(sg, R.string.cfg_hijri, () -> cfg.hijri, on -> cfg.hijri = on);
+            if ((caps & WBase.ALARMCHIP) != 0) addSwitch(sg, R.string.cfg_alarm_chip, () -> cfg.alarmChip, on -> cfg.alarmChip = on);
+            if ((caps & WBase.LABEL) != 0) addSwitch(sg, R.string.cfg_label, () -> cfg.label, on -> cfg.label = on);
+            if ((caps & WBase.SOURCE) != 0) addSwitch(sg, R.string.cfg_source, () -> cfg.source, on -> cfg.source = on);
             col.addView(sg);
         }
         col.addView(Ui.footnote(this, getString(R.string.cfg_preview_hint)));
         changed();
+    }
+
+    /** Settings of the dhikr widget (kinds, topic, smart mode, my own lines) and of the change frequency shared with the verse widget. */
+    private void buildDhikrControls(int caps) {
+        col.addView(Ui.sectionTitle(this, getString((caps & WBase.DHIKR) != 0 ? R.string.cfg_dhikr : R.string.cfg_freq)));
+        LinearLayout g;
+        if ((caps & WBase.DHIKR) != 0) {
+            col.addView(Ui.sectionTitle(this, getString(R.string.cfg_kinds)));
+            LinearLayout kg = Ui.group(this);
+            addKind(kg, R.string.cfg_k_dua, WCfg.K_DUA);
+            addKind(kg, R.string.cfg_k_dhikr, WCfg.K_DHIKR);
+            addKind(kg, R.string.cfg_k_quote, WCfg.K_QUOTE);
+            addKind(kg, R.string.cfg_k_mine, WCfg.K_MINE);
+            col.addView(kg);
+            g = card(R.string.cfg_topic);
+            chipsStr(g, getResources().getStringArray(R.array.dhikr_topics), () -> cfg.dTopic, i -> cfg.dTopic = i);
+        }
+        g = card(R.string.cfg_freq);
+        chips(g, new int[]{R.string.cfg_fq0, R.string.cfg_fq1, R.string.cfg_fq2, R.string.cfg_fq3, R.string.cfg_fq4}, () -> cfg.freq, i -> cfg.freq = i);
+        if ((caps & WBase.DHIKR) != 0) {
+            LinearLayout tg = Ui.group(this);
+            addSwitch(tg, R.string.cfg_timed, () -> cfg.dTimed, on -> cfg.dTimed = on);
+            col.addView(tg);
+        }
+        LinearLayout ag = Ui.group(this);
+        ag.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        actionButton(ag, R.string.cfg_next_preview, () -> {
+            WBase.bump(this, id);
+            changed();
+        });
+        if ((caps & WBase.DHIKR) != 0) {
+            actionButton(ag, R.string.cfg_mine_btn, this::editMine);
+            actionButton(ag, R.string.cfg_sync_now, () -> {
+                if (DhikrSync.isRunning()) {
+                    Toast.makeText(this, R.string.cfg_sync_busy, Toast.LENGTH_SHORT).show();
+                } else {
+                    DhikrSync.start(getApplicationContext());
+                    Toast.makeText(this, R.string.cfg_sync_started, Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+        col.addView(ag);
+        if ((caps & WBase.DHIKR) != 0) col.addView(Ui.footnote(this, getString(R.string.cfg_online_note)));
+    }
+
+    private void addKind(LinearLayout group, int title, int bit) {
+        addSwitch(group, title, () -> (cfg.dKinds & bit) != 0, on -> cfg.dKinds = on ? cfg.dKinds | bit : cfg.dKinds & ~bit);
+    }
+
+    private void actionButton(LinearLayout g, int label, Runnable r) {
+        TextView b = button(label, R.drawable.btn_secondary, R.color.text_primary);
+        b.setOnClickListener(v -> r.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 46));
+        lp.topMargin = Ui.dp(this, 4);
+        lp.bottomMargin = Ui.dp(this, 4);
+        g.addView(b, lp);
+    }
+
+    /** Dialog where the user writes his own duas and adhkar, one per line; they join the pool when "mine" is switched on. */
+    private void editMine() {
+        final EditText e = new EditText(this);
+        String old = Store.raw(this, "dhikr_mine");
+        e.setText(old == null ? "" : old);
+        e.setHint(R.string.cfg_mine_hint);
+        e.setMinLines(5);
+        e.setGravity(Gravity.TOP | Gravity.START);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        box.addView(e, new FrameLayout.LayoutParams(-1, -2));
+        new Dlg(this).setTitle(R.string.cfg_mine_title).setView(box).setPositiveButton(R.string.cfg_save, (d, which) -> {
+            Store.putRaw(this, "dhikr_mine", e.getText().toString().trim());
+            if (!e.getText().toString().trim().isEmpty()) cfg.dKinds |= WCfg.K_MINE;
+            changed();
+        }).setNegativeButton(android.R.string.cancel, null).show();
     }
 
     private LinearLayout card(int title) {
@@ -318,6 +419,12 @@ public class WidgetConfigActivity extends BaseActivity {
     }
 
     private void chips(LinearLayout g, int[] labels, IntGet sel, IntSet pick) {
+        String[] t = new String[labels.length];
+        for (int i = 0; i < t.length; i++) t[i] = getString(labels[i]);
+        chipsStr(g, t, sel, pick);
+    }
+
+    private void chipsStr(LinearLayout g, String[] labels, IntGet sel, IntSet pick) {
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
         hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -325,7 +432,7 @@ public class WidgetConfigActivity extends BaseActivity {
         final List<TextView> items = new ArrayList<>();
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
-            TextView t = Ui.chipView(this, getString(labels[i]), v -> {
+            TextView t = Ui.chipView(this, labels[i], v -> {
                 pick.set(idx);
                 changed();
             });
@@ -411,9 +518,8 @@ public class WidgetConfigActivity extends BaseActivity {
         actions.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
         TextView reset = button(R.string.cfg_reset, R.drawable.btn_secondary, R.color.text_primary);
         reset.setOnClickListener(v -> {
-            int keepBg = w.defaultBg();
             cfg = new WCfg();
-            cfg.bg = keepBg;
+            cfg.radius = WCfg.STYLE_RADIUS[0];
             changed();
         });
         TextView save = button(R.string.cfg_save, R.drawable.btn_primary, R.color.on_accent);

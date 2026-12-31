@@ -31,6 +31,21 @@ final class WCfg {
     static final int[] PALETTE = {0, 0xFFFFFFFF, 0xFF000000, 0xFFE8C468, 0xFF0A84FF, 0xFF30D158, 0xFFFF375F, 0xFFFF9F0A,
             0xFFBF5AF2, 0xFF64D2FF, 0xFFFFD60A, 0xFF8E8E93};
 
+    /** Design: 0 Material You, 1 iOS, 2 Modern. Picking a style also resets background and radius to that style's defaults. */
+    static final int STYLE_MD = 0, STYLE_IOS = 1, STYLE_MODERN = 2;
+    /** Default corner radius index per style. */
+    static final int[] STYLE_RADIUS = {3, 2, 3};
+    /** Refresh periods of the dhikr / verse widgets: daily, 12 h, 6 h, hourly, only when tapped (0). */
+    static final long[] FREQ_MS = {86400000L, 43200000L, 21600000L, 3600000L, 0L};
+    /** Content kinds of the dhikr widget (bit mask). */
+    static final int K_DUA = 1, K_DHIKR = 2, K_QUOTE = 4, K_MINE = 8;
+
+    int style, pad = -1, sizeSec = 100, pattern;
+    boolean alarmChip = true, label = true, source = true;
+    /** Dhikr and verse widgets: kinds mask, topic index (0 = all), refresh frequency, smart time-of-day mode. */
+    int dKinds = K_DUA | K_DHIKR, dTopic, freq;
+    boolean dTimed;
+
     int bg, alpha = 100, radius = DEF_RADIUS, text, accent, sizePct = 100, fmt, face;
     int customBg = 0xFF0A84FF, customText = 0xFFFFFFFF, customAccent = 0xFFFF9F0A;
     boolean date = true, hijri, border;
@@ -40,7 +55,8 @@ final class WCfg {
 
     static WCfg load(Context c, int id, int defBg) {
         WCfg g = new WCfg();
-        g.bg = defBg;
+        g.bg = 0;
+        g.radius = STYLE_RADIUS[0];
         try {
             String raw = Store.raw(c, "wc_" + id);
             if (raw != null && !raw.isEmpty()) g.read(new JSONObject(raw), defBg);
@@ -51,8 +67,9 @@ final class WCfg {
 
     private void read(JSONObject o, int defBg) {
         boolean v2 = o.optInt("v", 1) >= 2;
-        int b = o.optInt("bg", defBg);
-        int r = o.optInt("r", v2 ? DEF_RADIUS : 1);
+        style = Math.max(0, Math.min(2, o.optInt("st", 1)));
+        int b = o.optInt("bg", style == 0 ? 0 : defBg);
+        int r = o.optInt("r", v2 ? STYLE_RADIUS[style] : 1);
         if (!v2) {
             // version 1: 4 radii (10/22/34/50) and solid colours started at index 8
             r = r + 1;
@@ -81,6 +98,16 @@ final class WCfg {
         customBg = o.optInt("cb", customBg);
         customText = o.optInt("ct", customText);
         customAccent = o.optInt("ca", customAccent);
+        pad = Math.max(-1, Math.min(40, o.optInt("pd2", -1)));
+        sizeSec = Math.max(70, Math.min(150, o.optInt("sz2", 100)));
+        pattern = Math.max(0, Math.min(3, o.optInt("pt", 0)));
+        alarmChip = o.optBoolean("al", true);
+        label = o.optBoolean("lb", true);
+        source = o.optBoolean("sr", true);
+        dKinds = Math.max(0, Math.min(15, o.optInt("dk", K_DUA | K_DHIKR)));
+        dTopic = Math.max(0, o.optInt("dt", 0));
+        freq = Math.max(0, Math.min(FREQ_MS.length - 1, o.optInt("fq", 0)));
+        dTimed = o.optBoolean("dm", false);
     }
 
     void save(Context c, int id) {
@@ -88,7 +115,9 @@ final class WCfg {
             JSONObject o = new JSONObject();
             o.put("v", 2).put("bg", bg).put("a", alpha).put("r", radius).put("t", text).put("ac", accent)
                     .put("sz", sizePct).put("f", fmt).put("fc", face).put("d", date).put("h", hijri).put("bd", border).put("pn", pNames).put("pd", pDim).put("ph", pHl).put("ps", pSub)
-                    .put("cb", customBg).put("ct", customText).put("ca", customAccent);
+                    .put("cb", customBg).put("ct", customText).put("ca", customAccent)
+                    .put("st", style).put("pd2", pad).put("sz2", sizeSec).put("pt", pattern).put("al", alarmChip).put("lb", label).put("sr", source)
+                    .put("dk", dKinds).put("dt", dTopic).put("fq", freq).put("dm", dTimed);
             Store.putRaw(c, "wc_" + id, o.toString());
         } catch (Exception ignored) {
         }
@@ -143,5 +172,24 @@ final class WCfg {
 
     float scale() {
         return sizePct / 100f;
+    }
+
+    float scaleSec() {
+        return sizeSec / 100f;
+    }
+
+    /** Period index for the current time with the given frequency (0 when only manual). */
+    long period(long now) {
+        long ms = FREQ_MS[Math.max(0, Math.min(FREQ_MS.length - 1, freq))];
+        if (ms == 0) return 0;
+        return (now + java.util.TimeZone.getDefault().getOffset(now)) / ms;
+    }
+
+    /** Milliseconds until the next change, or 0 when the content changes only by hand. */
+    long nextChange(long now) {
+        long ms = FREQ_MS[Math.max(0, Math.min(FREQ_MS.length - 1, freq))];
+        if (ms == 0) return 0;
+        long off = java.util.TimeZone.getDefault().getOffset(now);
+        return ((now + off) / ms + 1) * ms - off;
     }
 }

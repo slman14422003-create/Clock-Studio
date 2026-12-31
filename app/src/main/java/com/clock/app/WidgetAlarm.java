@@ -9,7 +9,7 @@ import java.util.TimeZone;
 public class WidgetAlarm extends WBase {
     @Override
     int layout(boolean rtl, WCfg cfg) {
-        return rtl ? R.layout.wl_alarm_rtl : R.layout.wl_alarm_ltr;
+        return WLay.of(WLay.ALARM, cfg.style, rtl);
     }
 
     @Override
@@ -37,10 +37,6 @@ public class WidgetAlarm extends WBase {
         return new int[]{R.id.wA1};
     }
 
-    @Override
-    int[][] sizes() {
-        return new int[][]{{R.id.wS1, 13}, {R.id.wP1, 38}, {R.id.wA1, 14}};
-    }
 
     @Override
     void tint(RemoteViews rv, int color) {

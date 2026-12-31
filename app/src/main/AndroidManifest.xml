@@ -402,6 +402,25 @@
                 android:resource="@xml/widget_date_l_info" />
         </receiver>
 
+        <receiver android:name=".WidgetDhikr" android:exported="false" android:label="@string/widget_dhikr">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.clock.app.WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_dhikr_info" />
+        </receiver>
+
+        <receiver android:name=".WidgetDhikrL" android:exported="false" android:label="@string/widget_dhikr_l">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_dhikr_l_info" />
+        </receiver>
+
         <receiver android:name=".WidgetQuranL" android:exported="false" android:label="@string/widget_quran_l">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

@@ -8,7 +8,7 @@ import android.widget.RemoteViews;
 public class WidgetPrayer extends WBase {
     @Override
     int layout(boolean rtl, WCfg cfg) {
-        return rtl ? R.layout.wl_prayer_rtl : R.layout.wl_prayer_ltr;
+        return WLay.of(WLay.PRAYER, cfg.style, rtl);
     }
 
     @Override
@@ -18,7 +18,7 @@ public class WidgetPrayer extends WBase {
 
     @Override
     int caps() {
-        return TEXT | ACCENT | SIZE | FMT;
+        return TEXT | ACCENT | SIZE | FMT | LABEL;
     }
 
     @Override
@@ -47,15 +47,12 @@ public class WidgetPrayer extends WBase {
         return new int[]{R.id.wA1};
     }
 
-    @Override
-    int[][] sizes() {
-        return new int[][]{{R.id.wS1, 13}, {R.id.wP1, 32}, {R.id.wA1, 15}, {R.id.wP2, 26}, {R.id.wS2, 12}};
-    }
 
     @Override
     void fill(Context c, RemoteViews rv, WCfg cfg) {
         timeFormat(rv, R.id.wS2, cfg, c, "h:mm a", "HH:mm");
         rv.setTextViewText(R.id.wS1, c.getString(R.string.widget_next_prayer));
+        rv.setViewVisibility(R.id.wS1, cfg.label ? android.view.View.VISIBLE : android.view.View.GONE);
         PrayerTimes.Next n = null;
         try {
             n = PrayerTimes.next(c);

@@ -93,6 +93,7 @@ public class MainActivity extends BaseActivity implements TabView.Host {
             }
         });
         super.onCreate(savedInstanceState);
+        DhikrSync.maybe(getApplicationContext());
         LinearLayout root = new LinearLayout(this);
         rootView = root;
         root.setOrientation(LinearLayout.VERTICAL);

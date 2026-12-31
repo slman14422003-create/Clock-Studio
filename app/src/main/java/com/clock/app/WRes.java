@@ -22,8 +22,30 @@ final class WRes {
         {R.drawable.wb_solid_0,R.drawable.wb_solid_1,R.drawable.wb_solid_2,R.drawable.wb_solid_3,R.drawable.wb_solid_4,R.drawable.wb_solid_5}
     };
 
+    private static final int[] MD = {R.drawable.wb_md_0,R.drawable.wb_md_1,R.drawable.wb_md_2,R.drawable.wb_md_3,R.drawable.wb_md_4,R.drawable.wb_md_5};
+    private static final int[] MO = {R.drawable.wb_mo_0,R.drawable.wb_mo_1,R.drawable.wb_mo_2,R.drawable.wb_mo_3,R.drawable.wb_mo_4,R.drawable.wb_mo_5};
+
     private static final int[] BORDER = {R.drawable.wb_bd_0,R.drawable.wb_bd_1,R.drawable.wb_bd_2,R.drawable.wb_bd_3,R.drawable.wb_bd_4,R.drawable.wb_bd_5};
     private static final int[] BORDER_ADAPTIVE = {R.drawable.wb_bd_adaptive_0,R.drawable.wb_bd_adaptive_1,R.drawable.wb_bd_adaptive_2,R.drawable.wb_bd_adaptive_3,R.drawable.wb_bd_adaptive_4,R.drawable.wb_bd_adaptive_5};
+
+    /** Background for the given design: the adaptive background looks different in each of the three styles. */
+    static int bg(int bg, int r, int style) {
+        if (bg == 0) {
+            int[] t = style == 0 ? MD : style == 2 ? MO : BG[0];
+            return t[Math.max(0, Math.min(5, r))];
+        }
+        return bg(bg, r);
+    }
+
+    /** Highlight of the current prayer cell, per design. */
+    static int cellOn(int style) {
+        return style == 0 ? R.drawable.wb_cell_on_md : style == 2 ? R.drawable.wb_cell_on_mo : R.drawable.wb_cell_on;
+    }
+
+    /** Chip background used when the widget has a custom (coloured) background: neutral translucent. */
+    static int chipOnColor() {
+        return R.drawable.wb_chip;
+    }
 
     static int bg(int bg, int r) {
         int k = bg == 0 ? 0 : bg <= WCfg.GRAD_LAST ? bg : WCfg.GRAD_LAST + 1;

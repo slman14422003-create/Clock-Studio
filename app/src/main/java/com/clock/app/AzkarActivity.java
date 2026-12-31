@@ -64,14 +64,17 @@ public class AzkarActivity extends BaseActivity {
         sl.setMargins(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 8));
         root.addView(search, sl);
 
-        if (!duas) {
+        {
             LinearLayout row = new LinearLayout(this);
             row.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 8));
-            row.addView(Ui.chipView(this, "حصن المسلم", v -> openChapters()));
+            row.addView(Ui.chipView(this, getString(R.string.dhikr_chip_lib), v -> openLibrary()));
+            row.addView(Ui.chipView(this, getString(R.string.dhikr_chip_hisn), v -> openChapters()));
+        if (!duas) {
             row.addView(Ui.chipView(this, "البخاري", v -> hadith("ara-bukhari/sections/" + (1 + new Random().nextInt(97)))));
             row.addView(Ui.chipView(this, "مسلم", v -> hadith("ara-muslim/sections/" + (1 + new Random().nextInt(56)))));
             row.addView(Ui.chipView(this, "النووية", v -> hadith("ara-nawawi")));
             row.addView(Ui.chipView(this, "الأقوال والسير", v -> choosePerson()));
+        }
             HorizontalScrollView hs = new HorizontalScrollView(this);
             hs.setHorizontalScrollBarEnabled(false);
             hs.addView(row);
@@ -106,7 +109,7 @@ public class AzkarActivity extends BaseActivity {
                 load(() -> chapter(it));
             } else {
                 ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("", it.text));
-                Ui.toast(this, "تم النسخ");
+                Ui.toast(this, getString(R.string.dhikr_copied));
             }
         });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));

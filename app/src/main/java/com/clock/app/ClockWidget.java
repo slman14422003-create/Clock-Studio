@@ -13,12 +13,12 @@ public class ClockWidget extends WBase {
 
     @Override
     int layout(boolean rtl, WCfg cfg) {
-        return rtl ? R.layout.wl_classic_rtl : R.layout.wl_classic_ltr;
+        return WLay.of(WLay.CLASSIC, cfg.style, rtl);
     }
 
     @Override
     int caps() {
-        return TEXT | ACCENT | SIZE | FMT | DATE | HIJRI;
+        return TEXT | ACCENT | SIZE | FMT | DATE | HIJRI | ALARMCHIP;
     }
 
     @Override
@@ -36,10 +36,6 @@ public class ClockWidget extends WBase {
         return new int[]{R.id.wA1};
     }
 
-    @Override
-    int[][] sizes() {
-        return new int[][]{{R.id.wP1, 50}, {R.id.wA1, 14}, {R.id.wS2, 13}};
-    }
 
     @Override
     void tint(RemoteViews rv, int color) {
@@ -67,5 +63,6 @@ public class ClockWidget extends WBase {
         } catch (Exception ignored) {
         }
         rv.setTextViewText(R.id.wS2, next);
+        rv.setViewVisibility(R.id.wChip, cfg.alarmChip ? android.view.View.VISIBLE : android.view.View.GONE);
     }
 }

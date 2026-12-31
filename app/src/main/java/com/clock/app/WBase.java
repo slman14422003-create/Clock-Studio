@@ -9,6 +9,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.widget.RemoteViews;
@@ -18,10 +20,14 @@ import java.util.Locale;
 
 abstract class WBase extends AppWidgetProvider {
     static final String REFRESH = "com.clock.app.WIDGET_REFRESH";
-    static final int TEXT = 1, ACCENT = 2, SIZE = 4, FMT = 8, DATE = 16, FACE = 32, HIJRI = 64, PRAYER = 128;
+    static final int TEXT = 1, ACCENT = 2, SIZE = 4, FMT = 8, DATE = 16, FACE = 32, HIJRI = 64, PRAYER = 128,
+            ALARMCHIP = 256, LABEL = 512, SOURCE = 1024, DHIKR = 2048, FREQ = 4096;
+    static final String NEXT = "com.clock.app.WIDGET_NEXT";
+    /** Opacity (0..255) of the Islamic pattern for the levels light / medium / strong. */
+    static final int[] PATTERN_ALPHA = {0, 30, 62, 105};
     static final Class<?>[] ALL = {ClockWidget.class, WidgetDigital.class, WidgetStack.class, WidgetAnalog.class,
-            WidgetDate.class, WidgetPrayer.class, WidgetPrayers.class, WidgetAlarm.class, WidgetQuran.class,
-            ClockWidgetL.class, WidgetAnalogL.class, WidgetDigitalL.class, WidgetDateL.class, WidgetQuranL.class, WidgetPrayerL.class, WidgetStackL.class, WidgetPrayersL.class, WidgetAlarmL.class};
+            WidgetDate.class, WidgetPrayer.class, WidgetPrayers.class, WidgetAlarm.class, WidgetQuran.class, WidgetDhikr.class,
+            ClockWidgetL.class, WidgetAnalogL.class, WidgetDigitalL.class, WidgetDateL.class, WidgetQuranL.class, WidgetPrayerL.class, WidgetStackL.class, WidgetPrayersL.class, WidgetAlarmL.class, WidgetDhikrL.class};
 
     abstract int layout(boolean rtl, WCfg cfg);
 
@@ -47,8 +53,38 @@ abstract class WBase extends AppWidgetProvider {
         return new int[0];
     }
 
-    int[][] sizes() {
-        return new int[0][];
+    /** Font sizes of the current design, generated together with the layouts (see WSize). */
+    int[][] sizes(WCfg cfg) {
+        String k = key();
+        return k == null ? new int[0][] : WSize.of(k, cfg.style);
+    }
+
+    /** Short name of the widget family used by the generated size tables. */
+    String key() {
+        String n = getClass().getSimpleName();
+        if (n.endsWith("L")) n = n.substring(0, n.length() - 1);
+        switch (n) {
+            case "ClockWidget": return "classic";
+            case "WidgetDigital": return "digital";
+            case "WidgetStack": return "stack";
+            case "WidgetDate": return "date";
+            case "WidgetAlarm": return "alarm";
+            case "WidgetPrayer": return "prayer";
+            case "WidgetPrayers": return "prayers";
+            case "WidgetQuran": return "quran";
+            case "WidgetDhikr": return "dhikr";
+            default: return null;
+        }
+    }
+
+    /** Default background of a design: Material starts adaptive, the other two use the widget's own default. */
+    int styleBg(int style) {
+        return style == 0 ? 0 : defaultBg();
+    }
+
+    /** Ids of the chip / pill backgrounds that must turn neutral when the widget has a coloured background. */
+    int[] chips() {
+        return new int[]{R.id.wChip, R.id.wCirc, R.id.wSrc, R.id.wBtnNext_c, R.id.wBtnShare_c};
     }
 
     int defaultAccent(WCfg cfg) {
@@ -107,8 +143,8 @@ abstract class WBase extends AppWidgetProvider {
                 rv = build(c, new WCfg());
             } catch (Throwable second) {
                 try {
-                    rv = new RemoteViews(c.getPackageName(), R.layout.wl_classic_ltr);
-                    rv.setImageViewResource(R.id.wBg, R.drawable.wb_adaptive_2);
+                    rv = new RemoteViews(c.getPackageName(), R.layout.wl_classic_s0_ltr);
+                    rv.setImageViewResource(R.id.wBg, R.drawable.wb_md_3);
                     rv.setOnClickPendingIntent(R.id.wRoot, PendingIntent.getActivity(c, 29,
                             new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
                 } catch (Throwable ignored) {
@@ -129,17 +165,72 @@ abstract class WBase extends AppWidgetProvider {
         String a = i == null ? null : i.getAction();
         if (REFRESH.equals(a) || Intent.ACTION_TIME_CHANGED.equals(a) || Intent.ACTION_TIMEZONE_CHANGED.equals(a)
                 || Intent.ACTION_LOCALE_CHANGED.equals(a)) refreshAll(c);
+        if (NEXT.equals(a)) {
+            int id = i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
+            if (id != 0) {
+                bump(c, id);
+                refreshOne(c, id);
+            }
+        }
     }
 
-    private float sizeFactor = 1f;
+    /** Manual "next" presses of one widget, added to the time-based position of its dhikr / verse. */
+    static int offset(Context c, int id) {
+        try {
+            return Integer.parseInt(Store.raw(c, "wd_off_" + id));
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    static void bump(Context c, int id) {
+        Store.putRaw(c, "wd_off_" + id, String.valueOf(offset(c, id) + 1));
+    }
+
+    /** Fields describing the widget being built: its id, and its size in dp (0 when unknown). */
+    int curId;
+    float curW, curH;
+
+    PendingIntent nextIntent(Context c) {
+        Intent i = new Intent(c, getClass()).setAction(NEXT).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, curId)
+                .setData(Uri.parse("clockwidget://next/" + curId));
+        return PendingIntent.getBroadcast(c, 4000 + (curId % 20000) * 2, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /** Share button: opens the system share sheet with the given text. */
+    PendingIntent shareIntent(Context c, String text) {
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        Intent chooser = Intent.createChooser(send, c.getString(R.string.dhikr_share_title));
+        return PendingIntent.getActivity(c, 4001 + (curId % 20000) * 2, chooser, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    float sizeFactor = 1f;
 
     RemoteViews build(Context app, int id) {
+        curId = id;
         sizeFactor = measure(app, id);
         return build(app, WCfg.load(app, id, defaultBg()));
     }
 
-    /** How much larger or smaller than its design size the widget currently is (launcher resize), so text grows and shrinks with it. */
+    private static int[] cells(AppWidgetProviderInfo p, float d) {
+        int cw = 0, ch = 0;
+        if (Build.VERSION.SDK_INT >= 31) {
+            cw = p.targetCellWidth;
+            ch = p.targetCellHeight;
+        }
+        if (cw <= 0) cw = Math.max(1, Math.round((p.minWidth / d + 30) / 70f));
+        if (ch <= 0) ch = Math.max(1, Math.round((p.minHeight / d + 30) / 70f));
+        return new int[]{cw, ch};
+    }
+
+    /**
+     * How much larger or smaller than its design size the widget currently is, so text grows and shrinks with it.
+     * The design size of a widget is the size of its grid cells (the same size the settings preview uses); the large "L"
+     * variants are scaled relative to the design size of the normal widget.
+     */
     private float measure(Context app, int id) {
+        curW = 0;
+        curH = 0;
         try {
             AppWidgetManager m = AppWidgetManager.getInstance(app);
             AppWidgetProviderInfo info = m.getAppWidgetInfo(id);
@@ -149,22 +240,22 @@ abstract class WBase extends AppWidgetProvider {
             boolean land = app.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
             float w = o.getInt(land ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
             float h = o.getInt(land ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
-            float bw = Math.max(1f, info.minWidth / d);
-            float bh = Math.max(1f, info.minHeight / d);
+            int[] cl = cells(info, d);
             String cn = info.provider.getClassName();
             if (cn.endsWith("L")) {
                 String base = cn.substring(0, cn.length() - 1);
                 for (AppWidgetProviderInfo p : m.getInstalledProviders()) {
                     if (p.provider.getPackageName().equals(app.getPackageName()) && p.provider.getClassName().equals(base)) {
-                        bw = Math.max(1f, p.minWidth / d);
-                        bh = Math.max(1f, p.minHeight / d);
+                        cl = cells(p, d);
                         break;
                     }
                 }
             }
             if (w <= 0 || h <= 0) return 1f;
-            float f = Math.min(w / bw, h / bh);
-            return Math.max(0.55f, Math.min(2.6f, f));
+            curW = w;
+            curH = h;
+            float f = Math.min(w / (cl[0] * 74f - 8f), h / (cl[1] * 76f - 8f));
+            return Math.max(0.6f, Math.min(2.4f, f));
         } catch (Throwable e) {
             return 1f;
         }
@@ -175,6 +266,7 @@ abstract class WBase extends AppWidgetProvider {
         Context c = localized(app);
         RemoteViews rv = new RemoteViews(app.getPackageName(), layout(Lang.isAr(), cfg));
         applyBg(rv, cfg);
+        applyDecor(rv, cfg);
         try {
             fill(c, rv, cfg);
         } catch (Throwable ignored) {
@@ -189,7 +281,8 @@ abstract class WBase extends AppWidgetProvider {
 
     void applyBg(RemoteViews rv, WCfg cfg) {
         int r = cfg.radius;
-        rv.setImageViewResource(R.id.wBg, WRes.bg(cfg.bg, r));
+        rv.setImageViewResource(R.id.wBg, WRes.bg(cfg.bg, r, cfg.style));
+        if (!cfg.adaptive()) for (int id : chips()) rv.setInt(id, "setBackgroundResource", WRes.chipOnColor());
         rv.setInt(R.id.wBg, "setColorFilter", cfg.bg >= WCfg.SOLID_FIRST ? cfg.bgColor() : 0);
         rv.setInt(R.id.wBg, "setImageAlpha", cfg.alpha * 255 / 100);
         if (cfg.border) {
@@ -206,6 +299,24 @@ abstract class WBase extends AppWidgetProvider {
         }
     }
 
+    /** Islamic pattern overlay and inner spacing, available for every design. */
+    void applyDecor(RemoteViews rv, WCfg cfg) {
+        if (cfg.pattern > 0) {
+            rv.setViewVisibility(R.id.wPat, android.view.View.VISIBLE);
+            rv.setInt(R.id.wPat, "setImageAlpha", PATTERN_ALPHA[cfg.pattern]);
+            int main = cfg.textColor();
+            if (main != 0) rv.setInt(R.id.wPat, "setColorFilter", main);
+        } else {
+            rv.setViewVisibility(R.id.wPat, android.view.View.GONE);
+        }
+        if (cfg.pad >= 0 && (caps() & TEXT) != 0) {
+            // widget classes that opt in with caps() TEXT let the user change the inner padding (dp)
+            float d = android.content.res.Resources.getSystem().getDisplayMetrics().density;
+            int p = Math.round(cfg.pad * d);
+            rv.setViewPadding(R.id.wBody, p, p, p, p);
+        }
+    }
+
     void applyColors(Context c, RemoteViews rv, WCfg cfg) {
         int main = cfg.textColor();
         boolean setMain = main != 0;
@@ -216,9 +327,17 @@ abstract class WBase extends AppWidgetProvider {
         if (ac != 0) for (int id : accents()) rv.setTextColor(id, ac);
         if (setMain) tint(rv, sec);
         if (ac != 0) tintAccent(rv, ac);
-        float s = ((caps() & SIZE) != 0 ? cfg.scale() : 1f) * sizeFactor;
-        if (s != 1f) {
-            for (int[] t : sizes()) rv.setTextViewTextSize(t[0], TypedValue.COMPLEX_UNIT_SP, t[1] * s);
+        float mainScale = ((caps() & SIZE) != 0 ? cfg.scale() : 1f) * sizeFactor;
+        float secScale = ((caps() & SIZE) != 0 ? cfg.scaleSec() : 1f) * sizeFactor;
+        float pad = cfg.pad >= 0 ? cfg.pad : 16f;
+        for (int[] t : sizes(cfg)) {
+            float sp = t[1] * (t[2] == 1 ? secScale : mainScale);
+            if (t.length > 4 && t[3] > 0 && curW > 0) {
+                // never let a long text such as the time run past the widget edge
+                float avail = (curW - 2 * pad) * (t[4] / 100f);
+                sp = Math.min(sp, avail / (t[3] / 100f));
+            }
+            rv.setTextViewTextSize(t[0], TypedValue.COMPLEX_UNIT_SP, Math.max(8f, sp));
         }
     }
 
@@ -317,6 +436,12 @@ abstract class WBase extends AppWidgetProvider {
             PendingIntent day = PendingIntent.getBroadcast(c, 78, new Intent(c, WidgetDate.class).setAction(REFRESH),
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             am.setAndAllowWhileIdle(AlarmManager.RTC, at, day);
+            long nd = nextContentChange(c);
+            if (nd > 0) {
+                PendingIntent pd = PendingIntent.getBroadcast(c, 79, new Intent(c, WidgetDhikr.class).setAction(REFRESH),
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                am.setAndAllowWhileIdle(AlarmManager.RTC, nd + 1000, pd);
+            }
             PrayerTimes.Next n = PrayerTimes.next(c);
             if (n != null) {
                 PendingIntent pi = PendingIntent.getBroadcast(c, 77, new Intent(c, WidgetPrayer.class).setAction(REFRESH),
@@ -325,5 +450,30 @@ abstract class WBase extends AppWidgetProvider {
             }
         } catch (Exception ignored) {
         }
+    }
+
+    /** Earliest moment at which a dhikr or verse widget has to change its content by itself, or 0 when none does. */
+    static long nextContentChange(Context c) {
+        long best = 0;
+        try {
+            AppWidgetManager m = AppWidgetManager.getInstance(c);
+            long now = System.currentTimeMillis();
+            Class<?>[] ks = {WidgetDhikr.class, WidgetDhikrL.class, WidgetQuran.class, WidgetQuranL.class};
+            for (Class<?> k : ks) {
+                int[] ids = m.getAppWidgetIds(new ComponentName(c, k));
+                if (ids == null) continue;
+                for (int id : ids) {
+                    WCfg g = WCfg.load(c, id, 0);
+                    long t = g.nextChange(now);
+                    if (g.dTimed && k.getSimpleName().startsWith("WidgetDhikr")) {
+                        long tb = DhikrLib.nextTimeBoundary(now);
+                        if (t == 0 || tb < t) t = tb;
+                    }
+                    if (t > 0 && (best == 0 || t < best)) best = t;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return best;
     }
 }
