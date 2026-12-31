@@ -405,7 +405,7 @@
     <string name="quran_unbookmarked">أُزيلت العلامة</string>
     <string name="prayer_quran_start">ابدأ القراءة من المصحف الشريف</string>
     <string name="widget_quran">آية اليوم</string>
-    <string name="widget_quran_desc">آية قصيرة تتجدد كل يوم، تفتح المصحف عند الضغط</string>
+    <string name="widget_quran_desc">آية قصيرة تتجدد وتفتح المصحف عند الضغط، بتصميم تختاره</string>
     <string name="quran_widget_empty">افتح القرآن الكريم من قسم الصلاة وحمّل المصحف لتظهر الآية</string>
     <string name="cfg_grad">تدرجات</string>
     <string name="cfg_solid">ألوان</string>
@@ -743,4 +743,97 @@
     <string name="qibla_calibrate_wait">حرّك الهاتف قليلًا ثم أعد المحاولة</string>
     <string name="quran_adhkar">الأذكار</string>
     <string name="quran_duas">الأدعية</string>
+    <string name="ph_time">10:45</string>
+    <string name="ph_alarm">07:30</string>
+    <string name="ph_date">الخميس 31 ديسمبر</string>
+    <string name="ph_weekday">الخميس</string>
+    <string name="ph_day_month">31 ديسمبر</string>
+    <string name="ph_day_short">الخميس 31 ديسمبر</string>
+    <string name="ph_hour">10</string>
+    <string name="ph_minute">45</string>
+    <string name="ph_daynum">31</string>
+    <string name="ph_month_year">ديسمبر 2026</string>
+    <string name="ph_next_alarm">المنبه القادم</string>
+    <string name="ph_day_word">غدًا</string>
+    <string name="ph_next_prayer">الصلاة القادمة</string>
+    <string name="ph_prayer_name">العصر</string>
+    <string name="ph_prayer_time">3:45 م</string>
+    <string name="ph_city">دمشق</string>
+    <string name="ph_hijri">21 جمادى الآخرة 1448</string>
+    <string name="ph_label">دعاء</string>
+    <string name="ph_verse">﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾</string>
+    <string name="ph_dhikr">﴿رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ﴾</string>
+    <string name="ph_source">البقرة 201</string>
+    <string name="dhikr_btn_next">التالي</string>
+    <string name="dhikr_btn_share">مشاركة</string>
+    <string name="widget_dhikr">ذكر ودعاء</string>
+    <string name="widget_dhikr_l">ذكر ودعاء · كبير</string>
+    <string name="widget_dhikr_desc">دعاء أو ذكر أو قول يتجدد تلقائيًا، وتصميمه بيدك</string>
+    <string name="dhikr_label_d">دعاء</string>
+    <string name="dhikr_label_a">ذكر</string>
+    <string name="dhikr_label_q">حديث وقول</string>
+    <string name="dhikr_label_v">آية</string>
+    <string name="dhikr_label_m">من كتابتي</string>
+    <string name="dhikr_empty">لا توجد عناصر لهذا الاختيار، غيّر الأنواع أو الموضوع</string>
+    <string name="dhikr_share_title">مشاركة</string>
+    <string name="dhikr_mine_src">ذكري الخاص</string>
+    <string name="cfg_style">التصميم</string>
+    <string name="cfg_style0">ماتيريال</string>
+    <string name="cfg_style1">آيفون</string>
+    <string name="cfg_style2">عصري</string>
+    <string name="cfg_style_hint">اختيار التصميم يضبط الخلفية والزوايا الافتراضية له، ثم عدّل ما تشاء</string>
+    <string name="cfg_decor">الزخرفة والمسافات</string>
+    <string name="cfg_pattern">زخرفة إسلامية</string>
+    <string name="cfg_pt0">بدون</string>
+    <string name="cfg_pt1">خفيفة</string>
+    <string name="cfg_pt2">متوسطة</string>
+    <string name="cfg_pt3">واضحة</string>
+    <string name="cfg_pad">المسافة الداخلية</string>
+    <string name="cfg_size_sec">حجم النص الثانوي</string>
+    <string name="cfg_alarm_chip">إظهار المنبه القادم</string>
+    <string name="cfg_label">إظهار عنوان البطاقة</string>
+    <string name="cfg_source">إظهار المصدر</string>
+    <string name="cfg_dhikr">الأدعية والأذكار</string>
+    <string name="cfg_kinds">ماذا يظهر في الويدجت</string>
+    <string name="cfg_k_dua">أدعية</string>
+    <string name="cfg_k_dhikr">أذكار</string>
+    <string name="cfg_k_quote">أحاديث وأقوال</string>
+    <string name="cfg_k_mine">ما أضفته أنا</string>
+    <string name="cfg_topic">الموضوع</string>
+    <string name="cfg_freq">يتغير</string>
+    <string name="cfg_fq0">كل يوم</string>
+    <string name="cfg_fq1">كل 12 ساعة</string>
+    <string name="cfg_fq2">كل 6 ساعات</string>
+    <string name="cfg_fq3">كل ساعة</string>
+    <string name="cfg_fq4">بالضغط فقط</string>
+    <string name="cfg_timed">ذكي حسب الوقت: الصباح والمساء والنوم والجمعة</string>
+    <string name="cfg_mine_btn">إضافة ذكري أو دعائي</string>
+    <string name="cfg_mine_title">أذكاري وأدعيتي</string>
+    <string name="cfg_mine_hint">اكتب كل ذكر أو دعاء في سطر مستقل</string>
+    <string name="cfg_next_preview">اقتراح آخر</string>
+    <string name="cfg_online_note">تُحدَّث المكتبة تلقائيًا من حصن المسلم وكتب الحديث عند توفر الإنترنت، وتعمل بدونه أيضًا</string>
+    <string name="cfg_sync_now">تحديث المكتبة الآن</string>
+    <string name="cfg_sync_started">بدأ تحديث المكتبة، ستظهر العناصر الجديدة خلال دقائق</string>
+    <string name="cfg_sync_busy">التحديث جارٍ حاليًا</string>
+    <string name="dhikr_chip_lib">مكتبة التطبيق</string>
+    <string name="dhikr_chip_hisn">حصن المسلم</string>
+    <string name="dhikr_copied">تم النسخ</string>
+    <string-array name="dhikr_topics">
+        <item>الكل</item>
+        <item>الصباح</item>
+        <item>المساء</item>
+        <item>النوم</item>
+        <item>الاستغفار</item>
+        <item>الحماية</item>
+        <item>الرزق</item>
+        <item>الفرج والهمّ</item>
+        <item>الهداية</item>
+        <item>العلم</item>
+        <item>الشفاء</item>
+        <item>الشكر</item>
+        <item>الأهل والأسرة</item>
+        <item>السفر</item>
+        <item>الجمعة</item>
+        <item>رمضان</item>
+    </string-array>
 </resources>

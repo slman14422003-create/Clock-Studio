@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="md_surface">#2B2930</color>
+    <color name="md_on_surface">#E6E0E9</color>
+    <color name="md_on_surface_variant">#CAC4D0</color>
+    <color name="md_primary">#D0BCFF</color>
+    <color name="md_container">#4A4458</color>
+    <color name="md_on_container">#E8DEF8</color>
+    <color name="mo_bg_start">#FF22222E</color>
+    <color name="mo_bg_end">#FF0C0C14</color>
+    <color name="mo_text">#FFFFFFFF</color>
+    <color name="mo_text_sec">#FFA9AAB8</color>
+    <color name="mo_accent">#FFFF9F6B</color>
+    <color name="mo_chip">#33FF9F6B</color>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material You palette (static fallback; Android 12+ uses the wallpaper colours, see values-v31) -->
+    <color name="md_surface">#F4EFF4</color>
+    <color name="md_on_surface">#1D1B20</color>
+    <color name="md_on_surface_variant">#49454F</color>
+    <color name="md_primary">#6750A4</color>
+    <color name="md_container">#E8DEF8</color>
+    <color name="md_on_container">#1D192B</color>
+    <!-- Modern palette -->
+    <color name="mo_bg_start">#FFFFFFFF</color>
+    <color name="mo_bg_end">#FFE9EBF5</color>
+    <color name="mo_text">#FF14141C</color>
+    <color name="mo_text_sec">#FF5F6070</color>
+    <color name="mo_accent">#FFE8590C</color>
+    <color name="mo_chip">#2EE8590C</color>
+</resources>

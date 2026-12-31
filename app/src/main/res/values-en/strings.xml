@@ -405,7 +405,7 @@
     <string name="quran_unbookmarked">Bookmark removed</string>
     <string name="prayer_quran_start">Start reading the Holy Quran</string>
     <string name="widget_quran">Verse of the day</string>
-    <string name="widget_quran_desc">A short ayah that changes daily; tap to open the Mushaf</string>
+    <string name="widget_quran_desc">A short ayah that renews itself and opens the Mushaf when tapped, in the design you choose</string>
     <string name="quran_widget_empty">Open the Holy Quran from Prayer and download the Mushaf to see the verse</string>
     <string name="cfg_grad">Gradients</string>
     <string name="cfg_solid">Colours</string>
@@ -743,4 +743,97 @@
     <string name="qibla_calibrate_wait">Move the phone a little, then try again</string>
     <string name="quran_adhkar">Adhkar</string>
     <string name="quran_duas">Duas</string>
+    <string name="ph_time">10:45</string>
+    <string name="ph_alarm">07:30</string>
+    <string name="ph_date">Thursday 31 December</string>
+    <string name="ph_weekday">Thursday</string>
+    <string name="ph_day_month">31 December</string>
+    <string name="ph_day_short">Thu 31 Dec</string>
+    <string name="ph_hour">10</string>
+    <string name="ph_minute">45</string>
+    <string name="ph_daynum">31</string>
+    <string name="ph_month_year">December 2026</string>
+    <string name="ph_next_alarm">Next alarm</string>
+    <string name="ph_day_word">Tomorrow</string>
+    <string name="ph_next_prayer">Next prayer</string>
+    <string name="ph_prayer_name">Asr</string>
+    <string name="ph_prayer_time">3:45 PM</string>
+    <string name="ph_city">Damascus</string>
+    <string name="ph_hijri">21 Jumada II 1448</string>
+    <string name="ph_label">Dua</string>
+    <string name="ph_verse">﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾</string>
+    <string name="ph_dhikr">﴿رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ﴾</string>
+    <string name="ph_source">Al-Baqarah 201</string>
+    <string name="dhikr_btn_next">Next</string>
+    <string name="dhikr_btn_share">Share</string>
+    <string name="widget_dhikr">Dhikr and dua</string>
+    <string name="widget_dhikr_l">Dhikr and dua · Large</string>
+    <string name="widget_dhikr_desc">A dua, dhikr or saying that renews itself, designed your way</string>
+    <string name="dhikr_label_d">Dua</string>
+    <string name="dhikr_label_a">Dhikr</string>
+    <string name="dhikr_label_q">Hadith and saying</string>
+    <string name="dhikr_label_v">Verse</string>
+    <string name="dhikr_label_m">Mine</string>
+    <string name="dhikr_empty">Nothing matches this selection, change the kinds or the topic</string>
+    <string name="dhikr_share_title">Share</string>
+    <string name="dhikr_mine_src">My own dhikr</string>
+    <string name="cfg_style">Design</string>
+    <string name="cfg_style0">Material</string>
+    <string name="cfg_style1">iOS</string>
+    <string name="cfg_style2">Modern</string>
+    <string name="cfg_style_hint">Picking a design sets its default background and corners, then tweak anything you like</string>
+    <string name="cfg_decor">Decoration and spacing</string>
+    <string name="cfg_pattern">Islamic pattern</string>
+    <string name="cfg_pt0">None</string>
+    <string name="cfg_pt1">Light</string>
+    <string name="cfg_pt2">Medium</string>
+    <string name="cfg_pt3">Strong</string>
+    <string name="cfg_pad">Inner padding</string>
+    <string name="cfg_size_sec">Secondary text size</string>
+    <string name="cfg_alarm_chip">Show next alarm</string>
+    <string name="cfg_label">Show card title</string>
+    <string name="cfg_source">Show source</string>
+    <string name="cfg_dhikr">Duas and adhkar</string>
+    <string name="cfg_kinds">What the widget shows</string>
+    <string name="cfg_k_dua">Duas</string>
+    <string name="cfg_k_dhikr">Adhkar</string>
+    <string name="cfg_k_quote">Hadith and sayings</string>
+    <string name="cfg_k_mine">My own</string>
+    <string name="cfg_topic">Topic</string>
+    <string name="cfg_freq">Changes</string>
+    <string name="cfg_fq0">Every day</string>
+    <string name="cfg_fq1">Every 12 hours</string>
+    <string name="cfg_fq2">Every 6 hours</string>
+    <string name="cfg_fq3">Every hour</string>
+    <string name="cfg_fq4">Only when tapped</string>
+    <string name="cfg_timed">Smart by time: morning, evening, sleep and Friday</string>
+    <string name="cfg_mine_btn">Add my own dhikr or dua</string>
+    <string name="cfg_mine_title">My adhkar and duas</string>
+    <string name="cfg_mine_hint">Write each dhikr or dua on its own line</string>
+    <string name="cfg_next_preview">Another one</string>
+    <string name="cfg_online_note">The library updates itself from Hisn al-Muslim and the hadith books when online, and works offline too</string>
+    <string name="cfg_sync_now">Update library now</string>
+    <string name="cfg_sync_started">Library update started, new items will appear in a few minutes</string>
+    <string name="cfg_sync_busy">An update is already running</string>
+    <string name="dhikr_chip_lib">App library</string>
+    <string name="dhikr_chip_hisn">Hisn al-Muslim</string>
+    <string name="dhikr_copied">Copied</string>
+    <string-array name="dhikr_topics">
+        <item>All</item>
+        <item>Morning</item>
+        <item>Evening</item>
+        <item>Sleep</item>
+        <item>Forgiveness</item>
+        <item>Protection</item>
+        <item>Provision</item>
+        <item>Relief from worry</item>
+        <item>Guidance</item>
+        <item>Knowledge</item>
+        <item>Healing</item>
+        <item>Gratitude</item>
+        <item>Family</item>
+        <item>Travel</item>
+        <item>Friday</item>
+        <item>Ramadan</item>
+    </string-array>
 </resources>

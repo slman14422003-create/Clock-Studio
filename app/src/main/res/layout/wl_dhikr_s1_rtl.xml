@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="rtl">
+    <ImageView
+        android:id="@+id/wBg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/wb_adaptive_2" />
+    <ImageView
+        android:id="@+id/wPat"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        android:src="@drawable/wb_pattern"
+        android:tint="@color/text_primary"
+                android:visibility="gone" />
+    <ImageView
+        android:id="@+id/wBorder"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/wb_bd_adaptive_2"
+        android:visibility="gone" />
+<LinearLayout android:id="@+id/wBody" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_horizontal" android:padding="16dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+<LinearLayout android:id="@+id/wChip" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/wb_chip" android:paddingStart="10dp" android:paddingTop="4dp" android:paddingEnd="12dp" android:paddingBottom="4dp">
+<ImageView android:id="@+id/wIcon" android:layout_width="13dp" android:layout_height="13dp" android:importantForAccessibility="no" android:src="@drawable/ic_dua" android:tint="@color/text_secondary" />
+<TextView android:id="@+id/wS1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="end" android:textColor="@color/text_secondary" android:textSize="12sp" android:text="@string/ph_label" />
+</LinearLayout>
+<FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+<FrameLayout android:layout_width="30dp" android:layout_height="30dp" android:layout_marginStart="6dp" android:background="@drawable/wb_circle" android:id="@+id/wBtnShare_c"><ImageView android:id="@+id/wBtnShare" android:layout_width="30dp" android:layout_height="30dp" android:padding="8dp" android:contentDescription="@string/dhikr_btn_share" android:src="@drawable/ic_share" android:tint="@color/text_secondary" /></FrameLayout>
+<FrameLayout android:layout_width="30dp" android:layout_height="30dp" android:layout_marginStart="6dp" android:background="@drawable/wb_circle" android:id="@+id/wBtnNext_c"><ImageView android:id="@+id/wBtnNext" android:layout_width="30dp" android:layout_height="30dp" android:padding="8dp" android:contentDescription="@string/dhikr_btn_next" android:src="@drawable/ic_refresh" android:tint="@color/text_secondary" /></FrameLayout>
+</LinearLayout>
+<TextView android:id="@+id/wP1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp" android:fontFamily="serif" android:includeFontPadding="false" android:textColor="@color/text_primary" android:textSize="18sp" android:gravity="center" android:text="@string/ph_dhikr" android:lineSpacingMultiplier="1.3" android:ellipsize="end" android:maxLines="8" />
+<TextView android:id="@+id/wA1" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:fontFamily="sans-serif" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="end" android:textColor="@color/accent" android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:text="@string/ph_source" />
+</LinearLayout>
+</FrameLayout>
