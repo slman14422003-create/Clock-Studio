@@ -73,7 +73,7 @@ final class PrayerSkyView extends View {
             }
         }
         float m = 26 * u;
-        RectF arc = new RectF(m, h - 118 * u, w - m, h + 42 * u);
+        RectF arc = new RectF(m, h - 92 * u, w - m, h + 28 * u);
         Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeWidth(2 * u);

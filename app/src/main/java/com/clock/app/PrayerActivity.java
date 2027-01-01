@@ -181,7 +181,9 @@ public class PrayerActivity extends BaseActivity {
         tools.addView(infoTile(R.drawable.ic_rosary, R.color.indigo, getString(R.string.tasbih), null,
                 v -> startActivity(new Intent(this, TasbihActivity.class))), tileParams(false));
         tools.addView(infoTile(R.drawable.ic_dua, R.color.violet, Lang.isAr() ? "الأذكار" : "Adhkar", null,
-                v -> startActivity(new Intent(this, AzkarActivity.class))), tileParams(true));
+                v -> startActivity(new Intent(this, AzkarActivity.class))), tileParams(false));
+        tools.addView(infoTile(R.drawable.ic_bell, R.color.bad, Lang.isAr() ? "التذكيرات" : "Reminders", null,
+                v -> startActivity(new Intent(this, RemindersActivity.class))), tileParams(true));
         col.addView(tools);
 
         LinearLayout toggle = Ui.group(this);
@@ -297,7 +299,7 @@ public class PrayerActivity extends BaseActivity {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
-        c.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 96));
+        c.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 112));
         TextView place = white(g.place, 14, 0xFFFFFFFF);
         place.setBackground(Ui.rect(0x33000000, Ui.dpf(this, 100)));
         place.setPadding(Ui.dp(this, 14), Ui.dp(this, 5), Ui.dp(this, 14), Ui.dp(this, 5));
@@ -319,7 +321,12 @@ public class PrayerActivity extends BaseActivity {
             date += getString(R.string.list_sep) + " " + getString(R.string.hijri_fmt, today.hd,
                     Lang.isAr() ? today.hma : today.hme, today.hy);
         }
-        c.addView(white(date, 13, 0xE6FFFFFF));
+        TextView day = white(date, 13, 0xFFFFFFFF);
+        day.setBackground(Ui.rect(0x33000000, Ui.dpf(this, 100)));
+        day.setPadding(Ui.dp(this, 14), Ui.dp(this, 5), Ui.dp(this, 14), Ui.dp(this, 5));
+        LinearLayout.LayoutParams dayLp = new LinearLayout.LayoutParams(-2, -2);
+        dayLp.topMargin = Ui.dp(this, 4);
+        c.addView(day, dayLp);
         box.addView(c, new FrameLayout.LayoutParams(-1, -2));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 12));

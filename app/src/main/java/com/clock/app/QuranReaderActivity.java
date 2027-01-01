@@ -93,7 +93,7 @@ public class QuranReaderActivity extends BaseActivity {
     private AyahTextView wordView;
     private int wordAyah = -1;
     private int[] wordSt, wordEn;
-    private float[] wordCum;
+    private float[] wordCum, wordWeights;
     private static final float[] AS_DP_PER_SEC = {10f, 16f, 24f, 34f, 46f, 62f, 82f, 108f, 140f, 180f};
     private static final float[] AUDIO_SPEEDS = {0.75f, 1f, 1.25f, 1.5f, 2f};
     private final Runnable hideBadge = new Runnable() {
@@ -112,7 +112,7 @@ public class QuranReaderActivity extends BaseActivity {
                 if (dur > 0) wave.setProgress(player.position() / (float) dur);
             }
             syncWord();
-            if (audio || wordView != null) dock.postDelayed(this, 60);
+            if (audio || wordView != null) dock.postDelayed(this, 40);
         }
     };
 
@@ -874,12 +874,17 @@ public class QuranReaderActivity extends BaseActivity {
         while (i < n) {
             while (i < n && t.charAt(i) == ' ') i++;
             int st = i, weight = 0;
+            boolean letter = false;
             while (i < n && t.charAt(i) != ' ') {
-                int ty = Character.getType(t.charAt(i));
+                char ch = t.charAt(i);
+                if (Character.isLetter(ch)) letter = true;
+                if (ch == '\u0653') weight += 3;
+                else if (ch == '\u0651') weight++;
+                int ty = Character.getType(ch);
                 if (ty != Character.NON_SPACING_MARK && ty != Character.ENCLOSING_MARK && ty != Character.COMBINING_SPACING_MARK) weight++;
                 i++;
             }
-            if (i > st && weight > 0) {
+            if (i > st && letter) {
                 ws.add(new int[]{st, i});
                 wt.add(weight);
             }
@@ -888,6 +893,8 @@ public class QuranReaderActivity extends BaseActivity {
         wordSt = new int[m];
         wordEn = new int[m];
         wordCum = new float[m + 1];
+        wordWeights = new float[m];
+        for (int k = 0; k < m; k++) wordWeights[k] = wt.get(k);
         float total = 0;
         for (int k = 0; k < m; k++) total += wt.get(k);
         float acc = 0;
@@ -910,10 +917,27 @@ public class QuranReaderActivity extends BaseActivity {
         if (dur <= 0) return;
         prepareWords(playing);
         if (wordSt == null || wordSt.length == 0) return;
-        float f = player.position() / (float) dur;
-        float g = Math.max(0f, Math.min(0.999f, (f - 0.04f) / 0.93f));
-        int w = 0;
-        while (w < wordSt.length - 1 && wordCum[w + 1] <= g) w++;
+        int pos = player.position();
+        int from = -1, to = -1;
+        int[][] seg = QuranTiming.get(this, QuranAudio.current(this), d, playing, wordWeights);
+        if (seg != null) {
+            for (int[] x : seg) {
+                if (x[2] > pos) break;
+                from = x[0];
+                to = x[1];
+            }
+        } else {
+            float g = Math.max(0f, Math.min(0.999f, (pos / (float) dur - 0.04f) / 0.93f));
+            from = 0;
+            while (from < wordSt.length - 1 && wordCum[from + 1] <= g) from++;
+            to = from + 1;
+        }
+        if (from < 0) {
+            clearWord();
+            return;
+        }
+        from = Math.min(from, wordSt.length - 1);
+        to = Math.max(from + 1, Math.min(to, wordSt.length));
         AyahTextView v = findAyahView(playing);
         if (v == null) {
             clearWord();
@@ -923,7 +947,7 @@ public class QuranReaderActivity extends BaseActivity {
         wordView = v;
         Seg sg = (Seg) v.getTag();
         int base = sg.st[playing - sg.from];
-        v.setWord(base + wordSt[w], base + wordEn[w], Ui.color(this, R.color.accent));
+        v.setWord(base + wordSt[from], base + wordEn[to - 1], Ui.color(this, R.color.accent));
     }
 
     private void buildBadge() {

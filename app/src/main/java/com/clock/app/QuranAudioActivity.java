@@ -54,6 +54,11 @@ public class QuranAudioActivity extends BaseActivity {
         Ui.addRow(g, reciterRow, true);
         col.addView(g);
 
+        LinearLayout share = Ui.group(this);
+        Ui.addRow(share, Ui.row(this, R.drawable.ic_share, R.color.ok, Lang.isAr() ? "مشاركة واستيراد التلاوات" : "Share and import recitations",
+                null, true, v -> startActivity(new Intent(this, AudioShareActivity.class))), true);
+        col.addView(share);
+
         col.addView(Ui.sectionTitle(this, getString(R.string.quran_surahs)));
         LinearLayout list = Ui.group(this);
         for (int s = 1; s <= QuranData.SURAHS; s++) {
@@ -64,6 +69,7 @@ public class QuranAudioActivity extends BaseActivity {
         }
         col.addView(list);
         col.addView(Ui.footnote(this, getString(R.string.quran_audio_src)));
+        col.addView(Ui.footnote(this, (Lang.isAr() ? "توقيت الكلمات: " : "Word timings: ") + "quran-align \u00B7 Colin Fair \u00B7 CC BY 4.0"));
         built = true;
         refreshAll();
     }

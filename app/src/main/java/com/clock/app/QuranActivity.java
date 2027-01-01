@@ -542,7 +542,7 @@ public class QuranActivity extends BaseActivity {
                 gridCell(R.drawable.ic_kaaba, R.color.warn, getString(R.string.qibla), v -> startActivity(new Intent(this, QiblaActivity.class))),
                 gridCell(R.drawable.ic_mosque, R.color.accent, getString(R.string.prayer_times), v -> startActivity(new Intent(this, PrayerActivity.class))),
                 gridCell(R.drawable.ic_sound, R.color.info, t2("التلاوة", "Recitation"), v -> startActivity(new Intent(this, QuranAudioActivity.class))),
-                gridCell(R.drawable.ic_info, R.color.indigo, getString(R.string.quran_tafsir), v -> openTafsir(d.dailyVerse())),
+                gridCell(R.drawable.ic_bell, R.color.bad, t2("التذكيرات", "Reminders"), v -> startActivity(new Intent(this, RemindersActivity.class))),
                 gridCell(R.drawable.ic_share, R.color.bad, t2("شارك صفحة", "Share page"), v -> PageShare.show(this, d.pageFirst[Math.max(1, QuranData.lastPage(this))]))
         };
         LinearLayout row = null;

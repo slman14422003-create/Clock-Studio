@@ -21,6 +21,10 @@ public class BootReceiver extends BroadcastReceiver {
         } catch (Throwable ignored) {
         }
         try {
+            Reminders.rescheduleAll(c);
+        } catch (Throwable ignored) {
+        }
+        try {
             Bedtime.reschedule(c);
         } catch (Throwable ignored) {
         }
