@@ -118,7 +118,24 @@ public class AzkarActivity extends BaseActivity {
             @Override
             public void handleOnBackPressed() { back(); }
         });
-        openChapters();
+        DhikrSync.maybe(getApplicationContext());
+        openLibrary();
+    }
+
+    /** The built-in library (plus what the sync downloaded and the user's own lines): works offline and opens instantly. */
+    private void openLibrary() {
+        inside = false;
+        chapters = false;
+        request++;
+        search.setText("");
+        List<Item> out = new ArrayList<>();
+        int kinds = duas ? WCfg.K_DUA : WCfg.K_DHIKR | WCfg.K_QUOTE;
+        for (DhikrLib.Item it : DhikrLib.pool(this, kinds | WCfg.K_MINE, "")) {
+            String t = it.display();
+            String src = it.sourceLine();
+            out.add(new Item(src.isEmpty() ? t : t + "\n\n" + src, null));
+        }
+        show(out);
     }
 
     private void back() {
