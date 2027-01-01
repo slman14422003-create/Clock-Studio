@@ -138,6 +138,7 @@ public class PrayerActivity extends BaseActivity {
         if (g.configured && today != null) {
             PrayerTimes.Next next = PrayerTimes.next(this);
             col.addView(hero(g, today, next, names));
+            col.addView(quranCard());
 
             final String todayKey = PrayerTimes.today(g);
             long now = System.currentTimeMillis();
@@ -166,12 +167,12 @@ public class PrayerActivity extends BaseActivity {
                 col.addView(two);
             }
         } else if (g.configured) {
+            col.addView(quranCard());
             col.addView(Ui.footnote(this, getString(R.string.prayer_no_data)));
         } else {
+            col.addView(quranCard());
             col.addView(Ui.footnote(this, getString(R.string.prayer_setup_sub)));
         }
-
-        col.addView(quranCard());
 
         col.addView(Ui.sectionTitle(this, getString(R.string.prayer_tools)));
         LinearLayout tools = tileRow();
@@ -428,18 +429,26 @@ public class PrayerActivity extends BaseActivity {
         t.addView(h);
         t.addView(s);
         c.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
-        ImageView ic = new ImageView(this);
-        ic.setImageResource(R.drawable.ic_quran);
-        ic.setImageTintList(ColorStateList.valueOf(0x80FFFFFF));
-        c.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+        if (last > 0 && QuranData.ready(this)) {
+            TextView go = new TextView(this);
+            go.setText(R.string.quran_continue);
+            go.setTextSize(13);
+            go.setTypeface(Ui.medium());
+            go.setTextColor(0xFF0B3D4A);
+            go.setGravity(Gravity.CENTER);
+            go.setPadding(Ui.dp(this, 14), Ui.dp(this, 9), Ui.dp(this, 14), Ui.dp(this, 9));
+            go.setBackground(Ui.rect(Color.WHITE, Ui.dpf(this, 100)));
+            Ui.press(this, go);
+            go.setOnClickListener(v -> startActivity(new Intent(this, QuranReaderActivity.class).putExtra(QuranReaderActivity.EXTRA_PAGE, last)));
+            c.addView(go, new LinearLayout.LayoutParams(-2, -2));
+        } else {
+            ImageView ic = new ImageView(this);
+            ic.setImageResource(R.drawable.ic_quran);
+            ic.setImageTintList(ColorStateList.valueOf(0x80FFFFFF));
+            c.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+        }
         Ui.press(this, c);
-        c.setOnClickListener(v -> {
-            if (last > 0 && QuranData.ready(this)) {
-                startActivity(new Intent(this, QuranReaderActivity.class).putExtra(QuranReaderActivity.EXTRA_PAGE, last));
-            } else {
-                startActivity(new Intent(this, QuranActivity.class));
-            }
-        });
+        c.setOnClickListener(v -> startActivity(new Intent(this, QuranActivity.class)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 4));
         c.setLayoutParams(lp);
