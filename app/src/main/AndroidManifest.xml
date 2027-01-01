@@ -71,6 +71,16 @@
                 <action android:name="app.semo.clock.NEW_ALARM" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/zip" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/zip" />
+            </intent-filter>
         </activity>
 
         <activity-alias
@@ -228,18 +238,7 @@
         <activity android:name=".QuranAudioActivity" android:exported="false" />
         <activity android:name=".RemindersActivity" android:exported="false" />
         <receiver android:name=".ReminderReceiver" android:exported="false" />
-        <activity android:name=".AudioShareActivity" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="content" android:mimeType="application/zip" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="application/zip" />
-            </intent-filter>
-        </activity>
+        <activity android:name=".AudioShareActivity" android:exported="false" />
         <activity android:name=".QuranTafsirActivity" android:exported="false" />
         <activity
             android:name=".QuranReaderActivity"

@@ -237,6 +237,12 @@ public class MainActivity extends BaseActivity implements TabView.Host {
         } else if (A_NEW_TASK.equals(a)) {
             showTab(NavBar.TASKS);
             editTask(0);
+        } else if (Intent.ACTION_VIEW.equals(a) || Intent.ACTION_SEND.equals(a)) {
+            if ("application/zip".equals(in.getType())) {
+                Intent share = new Intent(in).setClass(this, AudioShareActivity.class);
+                share.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(share);
+            }
         } else if (in.hasExtra("tab")) {
             int t = in.getIntExtra("tab", NavBar.CLOCK);
             if (t >= 0 && t <= NavBar.TASKS) showTab(t);
