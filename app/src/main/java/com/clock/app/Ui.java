@@ -460,10 +460,10 @@ final class Ui {
         if (v == null) return;
         v.animate().cancel();
         v.setAlpha(0f);
-        v.setTranslationY(dp(v.getContext(), 22));
+        v.setTranslationY(dp(v.getContext(), 14));
         v.animate().alpha(1f).translationY(0f)
-                .setStartDelay(Math.min(Math.max(index, 0), 9) * 34L)
-                .setDuration(Anim.D_MED)
+                .setStartDelay(Math.min(Math.max(index, 0), 7) * 36L)
+                .setDuration(320)
                 .setInterpolator(Anim.OUT)
                 .start();
     }

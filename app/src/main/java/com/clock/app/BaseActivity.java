@@ -1,5 +1,6 @@
 package com.clock.app;
 
+import android.view.ViewGroup;
 import android.content.Context;
 import android.graphics.drawable.ColorDrawable;
 import android.hardware.Sensor;
@@ -153,9 +154,48 @@ public abstract class BaseActivity extends AppCompatActivity {
         super.setContentView(host);
     }
 
+    private static ViewGroup findList(View v) {
+        if (v.getVisibility() != View.VISIBLE || !(v instanceof ViewGroup)) return null;
+        ViewGroup g = (ViewGroup) v;
+        if (g instanceof androidx.recyclerview.widget.RecyclerView) return g;
+        if (g instanceof android.widget.ScrollView) {
+            return g.getChildCount() > 0 && g.getChildAt(0) instanceof ViewGroup ? (ViewGroup) g.getChildAt(0) : null;
+        }
+        for (int i = 0; i < g.getChildCount(); i++) {
+            ViewGroup found = findList(g.getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private void staggerContent() {
+        final View root = findViewById(android.R.id.content);
+        if (root == null) return;
+        final long until = android.os.SystemClock.uptimeMillis() + 900;
+        root.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                ViewGroup list = findList(root);
+                boolean ready = list != null && list.getChildCount() > 0;
+                if (ready || android.os.SystemClock.uptimeMillis() > until) {
+                    root.getViewTreeObserver().removeOnPreDrawListener(this);
+                    if (ready) {
+                        int n = 0;
+                        for (int i = 0; i < list.getChildCount(); i++) {
+                            View child = list.getChildAt(i);
+                            if (child.getVisibility() == View.VISIBLE) Ui.enter(child, n++);
+                        }
+                    }
+                }
+                return true;
+            }
+        });
+    }
+
     @Override
     protected void onPostCreate(Bundle savedInstanceState) {
         super.onPostCreate(savedInstanceState);
+        if (savedInstanceState == null && hosted) staggerContent();
         try {
             WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
             boolean light = !Appearance.isNight(this);

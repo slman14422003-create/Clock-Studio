@@ -1,17 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <set xmlns:android="http://schemas.android.com/apk/res/android"
-    android:fillAfter="true"
-    android:interpolator="@interpolator/ios_out">
+    android:interpolator="@android:interpolator/decelerate_cubic">
     <scale
-        android:duration="520"
+        android:duration="280"
         android:fromXScale="1"
         android:fromYScale="1"
         android:pivotX="50%"
         android:pivotY="50%"
-        android:toXScale="0.93"
-        android:toYScale="0.93" />
+        android:toXScale="1.04"
+        android:toYScale="1.04" />
     <alpha
-        android:duration="520"
+        android:duration="280"
         android:fromAlpha="1"
-        android:toAlpha="0.78" />
+        android:toAlpha="0.6" />
 </set>

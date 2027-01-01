@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<translate xmlns:android="http://schemas.android.com/apk/res/android"
-    android:duration="520"
-    android:fromYDelta="100%"
-    android:interpolator="@interpolator/ios_out"
-    android:toYDelta="0%" />
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:interpolator/decelerate_cubic" android:zAdjustment="top">
+    <scale
+        android:duration="280"
+        android:fromXScale="0.94"
+        android:fromYScale="0.94"
+        android:pivotX="50%"
+        android:pivotY="50%"
+        android:toXScale="1"
+        android:toYScale="1" />
+    <alpha
+        android:duration="280"
+        android:fromAlpha="0"
+        android:toAlpha="1" />
+</set>

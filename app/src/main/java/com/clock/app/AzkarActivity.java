@@ -104,7 +104,7 @@ public class AzkarActivity extends BaseActivity {
         list.setOnItemClickListener((p, v, i, id) -> {
             Item it = shown.get(i);
             if (it.url != null) {
-                inside = true;
+                setInside(true);
                 search.setText("");
                 load(() -> chapter(it));
             } else {
@@ -114,17 +114,20 @@ public class AzkarActivity extends BaseActivity {
         });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+        backCb = new OnBackPressedCallback(inside) {
             @Override
-            public void handleOnBackPressed() { back(); }
-        });
+            public void handleOnBackPressed() {
+                back();
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, backCb);
         DhikrSync.maybe(getApplicationContext());
         openLibrary();
     }
 
     /** The built-in library (plus what the sync downloaded and the user's own lines): works offline and opens instantly. */
     private void openLibrary() {
-        inside = false;
+        setInside(false);
         chapters = false;
         request++;
         search.setText("");
@@ -138,13 +141,20 @@ public class AzkarActivity extends BaseActivity {
         show(out);
     }
 
+    private OnBackPressedCallback backCb;
+
+    private void setInside(boolean v) {
+        inside = v;
+        if (backCb != null) backCb.setEnabled(v);
+    }
+
     private void back() {
         if (inside) openChapters();
         else finish();
     }
 
     private void openChapters() {
-        inside = false;
+        setInside(false);
         chapters = true;
         search.setText("");
         load(() -> {
@@ -176,7 +186,7 @@ public class AzkarActivity extends BaseActivity {
         if (!chapters || inside || search.length() == 0) return;
         final List<Item> found = new ArrayList<>(shown.subList(0, Math.min(15, shown.size())));
         if (found.isEmpty() || found.get(0).url == null) return;
-        inside = true;
+        setInside(true);
         search.setText("");
         load(() -> {
             List<Item> out = new ArrayList<>();
@@ -186,7 +196,7 @@ public class AzkarActivity extends BaseActivity {
     }
 
     private void hadith(String path) {
-        inside = false;
+        setInside(false);
         chapters = false;
         search.setText("");
         load(() -> {
@@ -210,7 +220,7 @@ public class AzkarActivity extends BaseActivity {
         names[0] = "الكل";
         System.arraycopy(PEOPLE, 0, names, 1, PEOPLE.length);
         new Dlg(this).setItems(names, (d, w) -> {
-            inside = false;
+            setInside(false);
             chapters = false;
             search.setText("");
             load(() -> {

@@ -68,6 +68,7 @@ public class QuranReaderActivity extends BaseActivity {
     private TextView selText;
     private ImageButton selMark;
     private int selected = -1;
+    private androidx.activity.OnBackPressedCallback backCb;
     private int curPos = -1;
     private int startPos = 0;
     private int fontSp = 26;
@@ -265,17 +266,13 @@ public class QuranReaderActivity extends BaseActivity {
             return insets;
         });
 
-        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+        backCb = new androidx.activity.OnBackPressedCallback(selected >= 0) {
             @Override
             public void handleOnBackPressed() {
-                if (selected >= 0) {
-                    select(-1);
-                } else {
-                    setEnabled(false);
-                    getOnBackPressedDispatcher().onBackPressed();
-                }
+                select(-1);
             }
-        });
+        };
+        getOnBackPressedDispatcher().addCallback(this, backCb);
 
         QuranData.load(this, data -> {
             if (isFinishing() || isDestroyed()) return;
@@ -1281,6 +1278,7 @@ public class QuranReaderActivity extends BaseActivity {
     private void select(int ayah) {
         int old = selected;
         selected = ayah == old ? -1 : ayah;
+        if (backCb != null) backCb.setEnabled(selected >= 0);
         if (selected < 0) hideSelection();
         else {
             showSelection();
