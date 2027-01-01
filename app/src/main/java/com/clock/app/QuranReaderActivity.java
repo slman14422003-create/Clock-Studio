@@ -160,7 +160,7 @@ public class QuranReaderActivity extends BaseActivity {
         useGroupedBackground();
         applyKeepOn();
         try {
-            readBg = Math.max(0, Math.min(7, Integer.parseInt(Store.raw(this, "quran_read_bg"))));
+            readBg = Math.max(0, Math.min(PageArt.STYLES.length, Integer.parseInt(Store.raw(this, "quran_read_bg"))));
         } catch (Exception ignored) {
         }
         try {
@@ -1017,19 +1017,19 @@ public class QuranReaderActivity extends BaseActivity {
         else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
-    private int pageBg() {
-        if (readBg > 0) return new int[]{0xFFF3E7CF,0xFF0B0B0D,0xFFE3EFE0,0xFF0E1F17,0xFF101A2E,0xFFF8ECEC,0xFFFFFFFF}[readBg - 1];
-        return Ui.color(this, R.color.surface);
-    }
-
     private int pageText() {
-        if (readBg > 0) return new int[]{0xFF3B2A1A,0xFFE9E6DD,0xFF1E3320,0xFFE4EFE6,0xFFE3E9F7,0xFF3D2226,0xFF111111}[readBg - 1];
+        if (readBg > 0) return PageArt.style(readBg - 1).text;
         return Ui.color(this, R.color.text_primary);
     }
 
     private int pageSub() {
-        if (readBg > 0) return new int[]{0xAA3B2A1A,0xAAE9E6DD,0xAA1E3320,0xAAE4EFE6,0xAAE3E9F7,0xAA3D2226,0xAA111111}[readBg - 1];
+        if (readBg > 0) return PageArt.style(readBg - 1).sub();
         return Ui.color(this, R.color.text_secondary);
+    }
+
+    private int pageAccent() {
+        if (readBg > 0) return PageArt.style(readBg - 1).orn;
+        return Ui.color(this, R.color.accent_text);
     }
 
     private android.graphics.drawable.Drawable pageBackground() {
@@ -1038,19 +1038,66 @@ public class QuranReaderActivity extends BaseActivity {
             f.setStroke(Ui.dp(this, 1), Ui.alpha(Ui.color(this, R.color.accent_text), 0x99));
             return f;
         }
-        GradientDrawable g = Ui.rect(pageBg(), Ui.dpf(this, 22));
-        g.setStroke(Ui.hairPx(this), Ui.alpha(pageSub(), 0x28));
-        return g;
+        return PageArt.sheet(this, readBg - 1, 22);
+    }
+
+    private void padPage(LinearLayout content) {
+        PageArt.Style s = readBg > 0 ? PageArt.style(readBg - 1) : null;
+        int in = s == null ? 0 : (int) s.inset();
+        int extra = s != null && s.kind == 9 ? 44 : 0;
+        content.setPadding(Ui.dp(this, 14 + in), Ui.dp(this, 12 + in + extra), Ui.dp(this, 14 + in), Ui.dp(this, 14 + in));
     }
 
     private void chooseReadBg() {
-        String[] labels = {getString(R.string.quran_bg_auto), getString(R.string.quran_bg_paper), getString(R.string.quran_bg_deep),
-                t2("أخضر فاتح", "Mint"), t2("أخضر داكن", "Forest"), t2("كحلي", "Navy"), t2("وردي", "Rose"), t2("أبيض", "White")};
-        GlassList.choose(this, R.string.quran_bg, labels, readBg, i -> {
-            readBg = i;
-            Store.putRaw(this, "quran_read_bg", String.valueOf(i));
-            rebindAll();
-        });
+        final android.app.Dialog[] dlg = new android.app.Dialog[1];
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        grid.setPadding(Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14));
+        sv.addView(grid, new android.view.ViewGroup.LayoutParams(-1, -2));
+        TextView head = Ui.text(this, getString(R.string.quran_bg), 19, R.color.text_primary);
+        head.setTypeface(Ui.medium());
+        head.setGravity(Gravity.CENTER);
+        head.setPadding(0, 0, 0, Ui.dp(this, 8));
+        grid.addView(head);
+        LinearLayout row = null;
+        int count = PageArt.STYLES.length + 1;
+        for (int i = 0; i < count; i++) {
+            final int idx = i;
+            if (i % 3 == 0) {
+                row = new LinearLayout(this);
+                grid.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            }
+            TextView cell = new TextView(this);
+            cell.setText(i == 0 ? getString(R.string.quran_bg_auto) : PageArt.STYLES[i - 1].name());
+            cell.setTextSize(12);
+            cell.setTypeface(Ui.medium());
+            cell.setGravity(Gravity.CENTER);
+            cell.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+            cell.setTextColor(i == 0 ? Ui.color(this, R.color.text_primary) : PageArt.STYLES[i - 1].text);
+            android.graphics.drawable.Drawable bg = i == 0 ? Ui.rect(Ui.color(this, R.color.neutral_soft), Ui.dpf(this, 12))
+                    : PageArt.sheet(this, i - 1, 12);
+            cell.setBackground(bg);
+            if (i == readBg) {
+                GradientDrawable ring = Ui.rect(0, Ui.dpf(this, 12));
+                ring.setStroke(Ui.dp(this, 3), Ui.color(this, R.color.accent));
+                cell.setForeground(ring);
+            }
+            Ui.press(this, cell);
+            cell.setOnClickListener(v -> {
+                readBg = idx;
+                Store.putRaw(this, "quran_read_bg", String.valueOf(idx));
+                rebindAll();
+                dlg[0].dismiss();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 120), 1f);
+            lp.setMargins(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+            row.addView(cell, lp);
+        }
+        for (int i = count; i % 3 != 0; i++) row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        dlg[0] = new Dlg(this).setView(sv).create();
+        dlg[0].show();
     }
 
     private void askPage() {
@@ -1088,7 +1135,8 @@ public class QuranReaderActivity extends BaseActivity {
                 getString(R.string.quran_goto_surah),
                 getString(R.string.quran_goto_juz),
                 t2("التمرير التلقائي والتلاوة والمزامنة", "Auto scroll, recitation & sync"),
-                t2("الأذكار والأدعية والأحاديث", "Adhkar & Hadith")
+                t2("الأذكار والأدعية والأحاديث", "Adhkar & Hadith"),
+                t2("مشاركة الصفحة كصورة", "Share page as image")
         };
         new GlassList(this).setTitle(R.string.quran_more).setItems(items, (dlg, which) -> {
             if (which == 0) showReciters();
@@ -1104,6 +1152,7 @@ public class QuranReaderActivity extends BaseActivity {
             else if (which == 8) chooseJuz();
             else if (which == 9) setPanel(true);
             else if (which == 10) startActivity(new Intent(this, AzkarActivity.class));
+            else if (which == 11) PageShare.show(this, targetAyah());
             else {
                 int a = targetAyah();
                 ShareCard.show(this, d.surahShort(d.surahOf[a]), QuranData.num(d.num[a]), d.text[a], ayahShare(a));
@@ -1347,6 +1396,7 @@ public class QuranReaderActivity extends BaseActivity {
         @Override
         public void onBindViewHolder(@NonNull PageVH h, int pos) {
             h.itemView.setBackground(pageBackground());
+            padPage(h.content);
             bindPage(h, pos + 1);
         }
     }
@@ -1401,21 +1451,21 @@ public class QuranReaderActivity extends BaseActivity {
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
         b.setGravity(Gravity.CENTER);
-        GradientDrawable bb = Ui.rect(Ui.color(this, R.color.accent_soft), Ui.dpf(this, 12));
-        bb.setStroke(Ui.dp(this, 1), Ui.color(this, R.color.accent_text));
+        GradientDrawable bb = Ui.rect(readBg > 0 ? Ui.alpha(pageAccent(), 0x1E) : Ui.color(this, R.color.accent_soft), Ui.dpf(this, 12));
+        bb.setStroke(Ui.dp(this, 1), pageAccent());
         b.setBackground(bb);
         b.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
         TextView n = new TextView(this);
         n.setText(d.surahTitle(s));
         n.setTypeface(face, Typeface.BOLD);
         n.setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(20, fontSp - 2));
-        n.setTextColor(Ui.color(this, R.color.accent_text));
+        n.setTextColor(pageAccent());
         n.setGravity(Gravity.CENTER);
         TextView m = new TextView(this);
         m.setText(getString(x.meccan ? R.string.quran_meccan : R.string.quran_medinan) + " \u00B7 "
                 + getString(R.string.quran_ayahs, QuranData.num(x.ayahs)));
         m.setTextSize(12);
-        m.setTextColor(Ui.color(this, R.color.text_secondary));
+        m.setTextColor(pageSub());
         m.setGravity(Gravity.CENTER);
         b.addView(n);
         b.addView(m);
@@ -1441,7 +1491,7 @@ public class QuranReaderActivity extends BaseActivity {
     }
 
     private View ayahText(int from, int to, java.util.Set<Integer> marks) {
-        final int accent = Ui.color(this, R.color.accent_text);
+        final int accent = pageAccent();
         final int warn = Ui.color(this, R.color.warn);
         SpannableStringBuilder sb = new SpannableStringBuilder();
         final int[] sts = new int[to - from], ens = new int[to - from];

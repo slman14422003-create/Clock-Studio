@@ -25,7 +25,7 @@ import java.util.List;
 
 /** Quran index: continue reading, surahs, juz and bookmarks. The text is downloaded once and then works offline. */
 public class QuranActivity extends BaseActivity {
-    private static final int T_CONTINUE = 0, T_DOWNLOAD = 1, T_SURAH = 2, T_JUZ = 3, T_MARK = 4, T_EMPTY = 5, T_FOOT = 6, T_PAD = 7, T_HERO = 8, T_SECT = 9, T_AYAH = 10, T_PLAN = 11;
+    private static final int T_CONTINUE = 0, T_DOWNLOAD = 1, T_SURAH = 2, T_JUZ = 3, T_MARK = 4, T_EMPTY = 5, T_FOOT = 6, T_PAD = 7, T_HERO = 8, T_SECT = 9, T_AYAH = 10, T_PLAN = 11, T_GRID = 12;
 
     private static final class Row {
         final int type;
@@ -173,9 +173,10 @@ public class QuranActivity extends BaseActivity {
             if (tab == 0) {
                 boolean searching = !query.trim().isEmpty();
                 if (!searching) {
-                    rows.add(new Row(T_HERO));
-                    rows.add(new Row(T_PLAN));
                     if (QuranData.lastPage(this) > 0) rows.add(new Row(T_CONTINUE));
+                    rows.add(new Row(T_HERO));
+                    rows.add(new Row(T_GRID));
+                    rows.add(new Row(T_PLAN));
                 }
                 List<QuranData.Surah> l = d.search(query);
                 if (searching && !l.isEmpty()) {
@@ -288,6 +289,9 @@ public class QuranActivity extends BaseActivity {
                     break;
                 case T_PLAN:
                     v = planCard();
+                    break;
+                case T_GRID:
+                    v = gridCard();
                     break;
                 case T_SECT:
                     v = Ui.sectionTitle(QuranActivity.this, "");
@@ -488,33 +492,17 @@ public class QuranActivity extends BaseActivity {
         c.addView(note, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout actions = new LinearLayout(this);
         actions.setPadding(0, Ui.dp(this, 14), 0, 0);
-        TextView read = heroButton(R.string.quran_read, 0x33FFFFFF, Color.WHITE);
-        TextView tafsir = heroButton(R.string.quran_tafsir, Color.WHITE, 0xFF0B3D4A);
-        LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f);
-        a.setMarginEnd(Ui.dp(this, 10));
-        actions.addView(read, a);
-        actions.addView(tafsir, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
-        c.addView(actions);
-        LinearLayout actions2 = new LinearLayout(this);
-        actions2.setPadding(0, Ui.dp(this, 10), 0, 0);
-        TextView share = heroButton(R.string.quran_share, 0x33FFFFFF, Color.WHITE);
-        TextView suggest = heroButton(R.string.quran_suggest, 0x33FFFFFF, Color.WHITE);
-        LinearLayout.LayoutParams b = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f);
-        b.setMarginEnd(Ui.dp(this, 10));
-        actions2.addView(share, b);
-        actions2.addView(suggest, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
-        c.addView(actions2);
-        LinearLayout actions3 = new LinearLayout(this);
-        actions3.setPadding(0, Ui.dp(this, 10), 0, 0);
-        TextView adhkar = heroButton(R.string.quran_adhkar, Color.WHITE, 0xFF0B3D4A);
-        TextView duas = heroButton(R.string.quran_duas, Color.WHITE, 0xFF0B3D4A);
-        adhkar.setOnClickListener(x -> startActivity(new Intent(this, AzkarActivity.class)));
-        duas.setOnClickListener(x -> startActivity(new Intent(this, AzkarActivity.class).putExtra("duas", true)));
-        LinearLayout.LayoutParams e = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f);
-        e.setMarginEnd(Ui.dp(this, 10));
-        actions3.addView(adhkar, e);
-        actions3.addView(duas, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
-        c.addView(actions3);
+        TextView read = heroAction(R.string.quran_read, R.drawable.ic_quran);
+        TextView tafsir = heroAction(R.string.quran_tafsir, R.drawable.ic_info);
+        TextView share = heroAction(R.string.quran_share, R.drawable.ic_share);
+        TextView suggest = heroAction(R.string.quran_suggest, R.drawable.ic_brain);
+        for (TextView x : new TextView[]{read, tafsir, share, suggest}) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+            lp.setMarginStart(Ui.dp(this, 3));
+            lp.setMarginEnd(Ui.dp(this, 3));
+            actions.addView(x, lp);
+        }
+        c.addView(actions, new LinearLayout.LayoutParams(-1, -2));
         c.setTag(new TextView[]{verse, ref, read, tafsir, share, suggest, cap, note});
         RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(-1, -2);
         lp.setMargins(Ui.dp(this, 16), Ui.dp(this, 2), Ui.dp(this, 16), Ui.dp(this, 12));
@@ -522,19 +510,73 @@ public class QuranActivity extends BaseActivity {
         return c;
     }
 
-    private TextView heroButton(int label, int bg, int color) {
+    private TextView heroAction(int label, int icon) {
         TextView t = new TextView(this);
         t.setText(label);
-        t.setTextSize(15);
+        t.setTextSize(12);
         t.setTypeface(Ui.medium());
-        t.setTextColor(color);
+        t.setTextColor(Color.WHITE);
         t.setGravity(Gravity.CENTER);
         t.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
-        t.setSingleLine(true);
-        t.setIncludeFontPadding(false);
-        t.setBackground(Ui.rect(bg, Ui.dpf(this, 100)));
+        t.setMaxLines(2);
+        android.graphics.drawable.Drawable ic = getDrawable(icon).mutate();
+        ic.setTint(Color.WHITE);
+        ic.setBounds(0, 0, Ui.dp(this, 22), Ui.dp(this, 22));
+        t.setCompoundDrawables(null, ic, null, null);
+        t.setCompoundDrawablePadding(Ui.dp(this, 4));
+        t.setPadding(Ui.dp(this, 2), Ui.dp(this, 10), Ui.dp(this, 2), Ui.dp(this, 8));
+        t.setBackground(Ui.rect(0x2BFFFFFF, Ui.dpf(this, 18)));
         Ui.press(this, t);
         return t;
+    }
+
+    private View gridCard() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(Glass.card(this, 18));
+        c.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
+        View[] cells = {
+                gridCell(R.drawable.ic_prayer, R.color.indigo, t2("الأذكار", "Adhkar"), v -> startActivity(new Intent(this, AzkarActivity.class))),
+                gridCell(R.drawable.ic_dua, R.color.violet, t2("الأدعية", "Duas"), v -> startActivity(new Intent(this, AzkarActivity.class).putExtra("duas", true))),
+                gridCell(R.drawable.ic_rosary, R.color.ok, getString(R.string.tasbih), v -> startActivity(new Intent(this, TasbihActivity.class))),
+                gridCell(R.drawable.ic_kaaba, R.color.warn, getString(R.string.qibla), v -> startActivity(new Intent(this, QiblaActivity.class))),
+                gridCell(R.drawable.ic_mosque, R.color.accent, getString(R.string.prayer_times), v -> startActivity(new Intent(this, PrayerActivity.class))),
+                gridCell(R.drawable.ic_sound, R.color.info, t2("التلاوة", "Recitation"), v -> startActivity(new Intent(this, QuranAudioActivity.class))),
+                gridCell(R.drawable.ic_info, R.color.indigo, getString(R.string.quran_tafsir), v -> openTafsir(d.dailyVerse())),
+                gridCell(R.drawable.ic_share, R.color.bad, t2("شارك صفحة", "Share page"), v -> PageShare.show(this, d.pageFirst[Math.max(1, QuranData.lastPage(this))]))
+        };
+        LinearLayout row = null;
+        for (int i = 0; i < cells.length; i++) {
+            if (i % 4 == 0) {
+                row = new LinearLayout(this);
+                c.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            }
+            row.addView(cells[i], new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(-1, -2);
+        lp.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
+        c.setLayoutParams(lp);
+        return c;
+    }
+
+    private View gridCell(int icon, int color, String label, View.OnClickListener click) {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER_HORIZONTAL);
+        b.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        b.addView(Ui.tile(this, icon, color), new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
+        TextView t = Ui.text(this, label, 12, R.color.text_primary);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setPadding(0, Ui.dp(this, 6), 0, 0);
+        b.addView(t);
+        Ui.press(this, b);
+        b.setOnClickListener(click);
+        return b;
+    }
+
+    private static String t2(String ar, String en) {
+        return Lang.isAr() ? ar : en;
     }
 
     private void bindHero(View v) {

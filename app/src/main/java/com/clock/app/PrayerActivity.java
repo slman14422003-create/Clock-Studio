@@ -30,7 +30,8 @@ import java.util.TimeZone;
 public class PrayerActivity extends BaseActivity {
     private LinearLayout col;
     private TextView nextCount;
-    private long nextAt;
+    private long nextAt, prevAt;
+    private PrayerSkyView sky;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override
@@ -41,6 +42,7 @@ public class PrayerActivity extends BaseActivity {
                     build();
                 } else {
                     nextCount.setText(Fmt.countdown(left));
+                    if (sky != null) sky.setProgress(progress());
                 }
             }
             ui.postDelayed(this, 1000 - System.currentTimeMillis() % 1000);
@@ -127,6 +129,7 @@ public class PrayerActivity extends BaseActivity {
     private void build() {
         col.removeAllViews();
         nextCount = null;
+        sky = null;
         nextAt = 0;
         final PrayerTimes.Cfg g = PrayerTimes.cfg(this);
         String[] names = getResources().getStringArray(R.array.prayer_names);
@@ -134,66 +137,19 @@ public class PrayerActivity extends BaseActivity {
         PrayerTimes.Day today = g.configured ? PrayerTimes.day(this, g, PrayerTimes.today(g)) : null;
         if (g.configured && today != null) {
             PrayerTimes.Next next = PrayerTimes.next(this);
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setGravity(Gravity.CENTER_HORIZONTAL);
-            card.setBackground(Ui.rect(Ui.color(this, R.color.field), Ui.dpf(this, 18)));
-            card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
-            TextView place = Ui.text(this, g.place, 15, R.color.text_secondary);
-            place.setGravity(Gravity.CENTER);
-            card.addView(place);
-            if (next != null) {
-                TextView cap = Ui.text(this, getString(R.string.next_prayer), 13, R.color.text_secondary);
-                cap.setGravity(Gravity.CENTER);
-                LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
-                cl.topMargin = Ui.dp(this, 10);
-                card.addView(cap, cl);
-                TextView nm = Ui.text(this, names[next.idx], 26, R.color.text_primary);
-                nm.setTypeface(Ui.medium());
-                nm.setGravity(Gravity.CENTER);
-                card.addView(nm);
-                nextCount = Ui.tabular(Ui.text(this, Fmt.countdown(next.at - System.currentTimeMillis()), 44, R.color.text_primary));
-                nextCount.setTypeface(Ui.thin());
-                nextCount.setGravity(Gravity.CENTER);
-                card.addView(nextCount);
-                nextAt = next.at;
-            }
-            String date = Fmt.date(this, System.currentTimeMillis(), "EEEE d MMMM");
-            if (!today.hd.isEmpty()) {
-                date += getString(R.string.list_sep) + " " + getString(R.string.hijri_fmt, today.hd,
-                        Lang.isAr() ? today.hma : today.hme, today.hy);
-            }
-            TextView dt = Ui.text(this, date, 14, R.color.text_secondary);
-            dt.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
-            dl.topMargin = Ui.dp(this, 8);
-            card.addView(dt, dl);
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
-            cp.setMargins(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 10));
-            col.addView(card, cp);
+            col.addView(hero(g, today, next, names));
 
             final String todayKey = PrayerTimes.today(g);
-            LinearLayout times = Ui.group(this);
+            long now = System.currentTimeMillis();
             for (int i = 0; i < 6; i++) {
-                LinearLayout row = Ui.row(this, P_ICONS[i], P_TILES[i], names[i], PrayerTimes.hm(this, today.hm[i]), false, null);
-                if (next != null && next.idx == i && todayKey.equals(PrayerTimes.ymdAt(next.at, g.zone))) {
-                    TextView t = row.findViewById(R.id.row_title);
-                    TextView v = row.findViewById(R.id.row_value);
-                    t.setTextColor(Ui.color(this, R.color.accent));
-                    t.setTypeface(Ui.medium());
-                    v.setTextColor(Ui.color(this, R.color.accent));
-                    v.setTypeface(Ui.medium());
+                boolean isNext = next != null && next.idx == i && todayKey.equals(PrayerTimes.ymdAt(next.at, g.zone));
+                boolean past = false;
+                try {
+                    past = PrayerTimes.timeAt(g, todayKey, today.hm[i]) <= now;
+                } catch (Exception ignored) {
                 }
-                int pos = PrayerLog.pos(i);
-                if (pos >= 0) {
-                    FrameLayout ck = check(pos, todayKey);
-                    LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28));
-                    cl.setMarginStart(Ui.dp(this, 14));
-                    row.addView(ck, cl);
-                }
-                Ui.addRow(times, row, true);
+                col.addView(prayerRow(i, names[i], PrayerTimes.hm(this, today.hm[i]), todayKey, isNext, past));
             }
-            col.addView(times);
             col.addView(Ui.footnote(this, getString(R.string.prayer_check_hint)));
 
             col.addView(Ui.sectionTitle(this, getString(R.string.prayer_log)));
@@ -201,13 +157,13 @@ public class PrayerActivity extends BaseActivity {
 
             long[] night = PrayerTimes.night(this, g);
             if (night[0] > 0) {
-                LinearLayout gn = Ui.group(this);
-                Ui.addRow(gn, Ui.row(this, R.drawable.ic_moon, R.color.indigo, getString(R.string.night_mid),
-                        PrayerTimes.label(this, night[0], g.zone), false, null), true);
-                Ui.addRow(gn, Ui.row(this, R.drawable.ic_moon, R.color.violet, getString(R.string.night_third),
-                        PrayerTimes.label(this, night[1], g.zone), false, null), true);
                 col.addView(Ui.sectionTitle(this, getString(R.string.night_title)));
-                col.addView(gn);
+                LinearLayout two = tileRow();
+                two.addView(infoTile(R.drawable.ic_moon, R.color.indigo, getString(R.string.night_mid),
+                        PrayerTimes.label(this, night[0], g.zone), null), tileParams(false));
+                two.addView(infoTile(R.drawable.ic_moon, R.color.violet, getString(R.string.night_third),
+                        PrayerTimes.label(this, night[1], g.zone), null), tileParams(true));
+                col.addView(two);
             }
         } else if (g.configured) {
             col.addView(Ui.footnote(this, getString(R.string.prayer_no_data)));
@@ -218,14 +174,14 @@ public class PrayerActivity extends BaseActivity {
         col.addView(quranCard());
 
         col.addView(Ui.sectionTitle(this, getString(R.string.prayer_tools)));
-        LinearLayout gt = Ui.group(this);
-        Ui.addRow(gt, Ui.row(this, R.drawable.ic_quran, R.color.ok, getString(R.string.quran), null, true,
-                v -> startActivity(new Intent(this, QuranActivity.class))), true);
-        Ui.addRow(gt, Ui.row(this, R.drawable.ic_kaaba, R.color.ok, getString(R.string.qibla), null, true,
-                v -> startActivity(new Intent(this, QiblaActivity.class))), true);
-        Ui.addRow(gt, Ui.row(this, R.drawable.ic_rosary, R.color.indigo, getString(R.string.tasbih), null, true,
-                v -> startActivity(new Intent(this, TasbihActivity.class))), true);
-        col.addView(gt);
+        LinearLayout tools = tileRow();
+        tools.addView(infoTile(R.drawable.ic_kaaba, R.color.ok, getString(R.string.qibla), null,
+                v -> startActivity(new Intent(this, QiblaActivity.class))), tileParams(false));
+        tools.addView(infoTile(R.drawable.ic_rosary, R.color.indigo, getString(R.string.tasbih), null,
+                v -> startActivity(new Intent(this, TasbihActivity.class))), tileParams(false));
+        tools.addView(infoTile(R.drawable.ic_dua, R.color.violet, Lang.isAr() ? "الأذكار" : "Adhkar", null,
+                v -> startActivity(new Intent(this, AzkarActivity.class))), tileParams(true));
+        col.addView(tools);
 
         LinearLayout toggle = Ui.group(this);
         Ui.addRow(toggle, Ui.row(this, R.drawable.ic_prayer, R.color.indigo,
@@ -308,6 +264,144 @@ public class PrayerActivity extends BaseActivity {
         if (g.configured && !showSettings) {
             for (int k = settingsFrom; k < col.getChildCount(); k++) col.getChildAt(k).setVisibility(View.GONE);
         }
+    }
+
+    private float progress() {
+        if (nextAt <= prevAt) return 0f;
+        return (System.currentTimeMillis() - prevAt) / (float) (nextAt - prevAt);
+    }
+
+    private long previous(PrayerTimes.Cfg g, PrayerTimes.Day today, long next) {
+        long now = System.currentTimeMillis();
+        long best = 0;
+        String ymd = PrayerTimes.today(g);
+        for (int i = 0; i < 6; i++) {
+            try {
+                long t = PrayerTimes.timeAt(g, ymd, today.hm[i]);
+                if (t <= now && t > best) best = t;
+            } catch (Exception ignored) {
+            }
+        }
+        return best > 0 ? best : next - 9 * 3600000L;
+    }
+
+    private View hero(PrayerTimes.Cfg g, PrayerTimes.Day today, PrayerTimes.Next next, String[] names) {
+        FrameLayout box = new FrameLayout(this);
+        if (next != null) {
+            nextAt = next.at;
+            prevAt = previous(g, today, next.at);
+        }
+        sky = new PrayerSkyView(this, next != null ? next.idx : 5, next != null ? Math.max(0f, Math.min(1f, progress())) : 0f);
+        box.addView(sky, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 96));
+        TextView place = white(g.place, 14, 0xFFFFFFFF);
+        place.setBackground(Ui.rect(0x33000000, Ui.dpf(this, 100)));
+        place.setPadding(Ui.dp(this, 14), Ui.dp(this, 5), Ui.dp(this, 14), Ui.dp(this, 5));
+        c.addView(place, new LinearLayout.LayoutParams(-2, -2));
+        if (next != null) {
+            TextView cap = white(getString(R.string.next_prayer), 13, 0xCCFFFFFF);
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
+            cl.topMargin = Ui.dp(this, 12);
+            c.addView(cap, cl);
+            TextView nm = white(names[next.idx] + "  \u00B7  " + PrayerTimes.label(this, next.at, g.zone), 24, 0xFFFFFFFF);
+            nm.setTypeface(Ui.medium());
+            c.addView(nm);
+            nextCount = Ui.tabular(white(Fmt.countdown(next.at - System.currentTimeMillis()), 52, 0xFFFFFFFF));
+            nextCount.setTypeface(Ui.thin());
+            c.addView(nextCount);
+        }
+        String date = Fmt.date(this, System.currentTimeMillis(), "EEEE d MMMM");
+        if (!today.hd.isEmpty()) {
+            date += getString(R.string.list_sep) + " " + getString(R.string.hijri_fmt, today.hd,
+                    Lang.isAr() ? today.hma : today.hme, today.hy);
+        }
+        c.addView(white(date, 13, 0xE6FFFFFF));
+        box.addView(c, new FrameLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 12));
+        box.setLayoutParams(lp);
+        return box;
+    }
+
+    private TextView white(CharSequence text, float sp, int color) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setGravity(Gravity.CENTER);
+        t.setShadowLayer(8f, 0f, 2f, 0x66000000);
+        return t;
+    }
+
+    private View prayerRow(int i, String name, String time, String todayKey, boolean isNext, boolean past) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(Ui.dp(this, isNext ? 68 : 56));
+        row.setPaddingRelative(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
+        GradientDrawable bg = Ui.rect(Ui.color(this, isNext ? R.color.accent_soft : R.color.surface), Ui.dpf(this, 18));
+        if (isNext) bg.setStroke(Ui.dp(this, 2), Ui.color(this, R.color.accent));
+        row.setBackground(bg);
+        row.addView(Ui.tile(this, P_ICONS[i], P_TILES[i]), new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+        TextView n = Ui.text(this, name, isNext ? 19 : 17, isNext ? R.color.accent_text : R.color.text_primary);
+        n.setTypeface(Ui.medium());
+        n.setPaddingRelative(Ui.dp(this, 14), 0, 0, 0);
+        row.addView(n, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView v = Ui.tabular(Ui.text(this, time, isNext ? 19 : 17, isNext ? R.color.accent_text : R.color.text_primary));
+        if (isNext) v.setTypeface(Ui.medium());
+        row.addView(v, new LinearLayout.LayoutParams(-2, -2));
+        int pos = PrayerLog.pos(i);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28));
+        cl.setMarginStart(Ui.dp(this, 14));
+        row.addView(pos >= 0 ? check(pos, todayKey) : new View(this), cl);
+        if (past && !isNext) {
+            n.setAlpha(0.55f);
+            v.setAlpha(0.55f);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 6));
+        row.setLayoutParams(lp);
+        return row;
+    }
+
+    private LinearLayout tileRow() {
+        LinearLayout r = new LinearLayout(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 8));
+        r.setLayoutParams(lp);
+        return r;
+    }
+
+    private LinearLayout.LayoutParams tileParams(boolean last) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+        if (!last) lp.setMarginEnd(Ui.dp(this, 8));
+        return lp;
+    }
+
+    private View infoTile(int icon, int color, String title, String value, View.OnClickListener click) {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setGravity(Gravity.CENTER_HORIZONTAL);
+        t.setPadding(Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 12));
+        t.setBackground(Ui.rect(Ui.color(this, R.color.surface), Ui.dpf(this, 18)));
+        t.addView(Ui.tile(this, icon, color), new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38)));
+        TextView a = Ui.text(this, title, 13, value == null ? R.color.text_primary : R.color.text_secondary);
+        a.setGravity(Gravity.CENTER);
+        a.setPadding(0, Ui.dp(this, 8), 0, 0);
+        t.addView(a);
+        if (value != null) {
+            TextView b = Ui.text(this, value, 18, R.color.text_primary);
+            b.setTypeface(Ui.medium());
+            b.setGravity(Gravity.CENTER);
+            t.addView(b);
+        }
+        if (click != null) {
+            Ui.press(this, t);
+            t.setOnClickListener(click);
+        }
+        return t;
     }
 
     /** Entry to the Quran: a green card that shows where the last reading stopped. */
